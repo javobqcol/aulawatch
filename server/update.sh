@@ -91,6 +91,12 @@ print(d.get("ui_url", ""), d.get("health_url", ""))
     fi
 fi
 
+# Ensure service user can atomically update rooms.json inside /etc/labwatch
+if [ -d /etc/labwatch ] && getent group labwatch >/dev/null 2>&1; then
+    chown root:labwatch /etc/labwatch
+    chmod 0770 /etc/labwatch
+fi
+
 echo "==> Restarting labwatch-server.service..."
 systemctl restart labwatch-server.service
 
