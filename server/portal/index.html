@@ -105,6 +105,9 @@
         <button id="btn_mute_toggle" class="icon-btn" type="button" data-i18n-tip="lbl_mute" title="Mute Speakers" aria-label="Mute Speakers">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
+        <button id="btn_logout_room" class="icon-btn" type="button" data-i18n-tip="btn_logout_room" title="Log Out Room" aria-label="Log Out Room">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
         <button id="btn_wol_room" class="icon-btn accent" type="button" data-i18n-tip="btn_wol_room" title="Wake Room (WoL)" aria-label="Wake Room (WoL)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         </button>
@@ -134,10 +137,18 @@
       </div>
     </section>
 
+    <section id="logout_banner" class="sub-panel is-hidden">
+      <div class="sub-panel-inner">
+        <span id="logout_banner_text" class="grow"></span>
+        <button id="btn_logout_cancel" class="btn danger sm" type="button" data-i18n="btn_cancel_logout">Cancel Logout</button>
+      </div>
+    </section>
+
     <section class="stats-bar">
       <div class="stats-left">
         <span id="room_stats" class="muted"></span>
         <span id="room_mode_badge" class="badge"></span>
+        <button id="btn_logout_sched_toggle" class="btn sm is-hidden" type="button"></button>
       </div>
       <div class="cols-group" role="group" aria-label="Grid columns">
         <span class="muted" data-i18n="lbl_columns">Columns:</span>

@@ -483,6 +483,30 @@
     mb.textContent = modeLabel(room.mode);
     mb.className = `badge ${room.mode === "normal" ? "ok" : (room.mode === "exam" ? "warn" : "err")}`;
 
+    // Auto-logout countdown banner & quick schedule toggle
+    const loBanner = $("logout_banner");
+    if (loBanner) {
+      const lp = room.logout_pending;
+      if (lp && lp.id) {
+        const srcTxt = lp.source === "schedule" ? t("logout_src_schedule") : t("logout_src_manual");
+        $("logout_banner_text").textContent = t("logout_banner_tpl", { sec: lp.remaining_sec, src: srcTxt });
+        loBanner.classList.remove("is-hidden");
+      } else {
+        loBanner.classList.add("is-hidden");
+      }
+    }
+    const schedBtn = $("btn_logout_sched_toggle");
+    if (schedBtn) {
+      const hasTimes = Array.isArray(room.logout_times) && room.logout_times.length > 0;
+      schedBtn.classList.toggle("is-hidden", !hasTimes);
+      if (hasTimes) {
+        const on = Boolean(room.logout_schedule_enabled);
+        schedBtn.textContent = on ? t("logout_sched_on") : t("logout_sched_off");
+        schedBtn.className = `btn sm ${on ? "accent" : ""}`.trim();
+        schedBtn.title = room.logout_times.join(", ");
+      }
+    }
+
     const grid = $("hosts_grid");
     if (!hosts.length) {
       grid.dataset.roomSig = "";
@@ -891,6 +915,9 @@
       placeholder: t("ph_group_picker"),
     });
     const inBcast = el("input", { type: "text", placeholder: "255.255.255.255" });
+    const inLoTimes = el("input", { type: "text", placeholder: "09:55, 11:55, 16:55" });
+    const inLoWarn = el("input", { type: "number", min: "10", max: "600", value: "60" });
+    const chkLoSched = el("input", { type: "checkbox" });
 
     const listEl = el("div", { class: "stack" });
     const renderList = () => {
@@ -911,6 +938,9 @@
                 inVal.value = r.match_value || "";
                 grpPicker.setValues(r.allowed_groups || []);
                 inBcast.value = r.wol_broadcast || "";
+                inLoTimes.value = (r.logout_times || []).join(", ");
+                inLoWarn.value = String(r.logout_warn_sec || 60);
+                chkLoSched.checked = Boolean(r.logout_schedule_enabled);
                 inName.focus();
               },
             }),
@@ -937,6 +967,9 @@
       el("label", {}, [t("fld_match_value"), inVal]),
       el("label", {}, [t("fld_allowed_groups"), grpPicker.el]),
       el("label", {}, [t("fld_wol_bcast"), inBcast]),
+      el("label", {}, [t("fld_logout_times"), inLoTimes]),
+      el("label", {}, [t("fld_logout_warn"), inLoWarn]),
+      el("label", { class: "chk" }, [chkLoSched, " ", t("fld_logout_sched_enabled")]),
     ], [
       { label: t("btn_cancel"), onClick: closeModal },
       {
@@ -949,6 +982,9 @@
               match_value: inVal.value.trim(),
               allowed_groups: grpPicker.getValues(),
               wol_broadcast: inBcast.value.trim(),
+              logout_times: inLoTimes.value.trim(),
+              logout_warn_sec: Number(inLoWarn.value || 60),
+              logout_schedule_enabled: Boolean(chkLoSched.checked),
             };
             if (editingId) payload.id = editingId;
             await api("/api/v1/rooms", {
@@ -1413,6 +1449,49 @@
       const room = getCurrentRoom();
       if (room) openPoweroffModal(room, [], room.name);
     });
+
+    const btnLogoutRoom = $("btn_logout_room");
+    if (btnLogoutRoom) {
+      btnLogoutRoom.addEventListener("click", async () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        const hosts = Array.from(SELECTED_HOSTS);
+        try {
+          const res = await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout`, {
+            method: "POST",
+            body: JSON.stringify({ hosts, warn_sec: Number(room.logout_warn_sec || 60) }),
+          });
+          showToast(t("msg_logout_scheduled", { sec: res.logout?.warn_sec || 60 }));
+          await refreshRooms();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+    const btnLogoutCancel = $("btn_logout_cancel");
+    if (btnLogoutCancel) {
+      btnLogoutCancel.addEventListener("click", async () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        try {
+          await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout/cancel`, { method: "POST", body: "{}" });
+          showToast(t("msg_logout_cancelled"));
+          await refreshRooms();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+    const btnLoSched = $("btn_logout_sched_toggle");
+    if (btnLoSched) {
+      btnLoSched.addEventListener("click", async () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        try {
+          await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout/schedule`, {
+            method: "POST",
+            body: JSON.stringify({ enabled: !room.logout_schedule_enabled }),
+          });
+          await refreshRooms();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
 
     // Column switcher & batch selection actions
     applyGridCols(GRID_COLS);

@@ -96,5 +96,17 @@
   "bc_ph_message": "e.g. 5 minutes left for the quiz.",
   "bc_ph_url": "https://moodle.example.org",
   "bc_send": "Send",
-  "msg_broadcast_sent": "Sent to {target}."
+  "msg_broadcast_sent": "Sent to {target}.",
+  "btn_logout_room": "Log Out Room",
+  "btn_cancel_logout": "Cancel Logout",
+  "logout_banner_tpl": "Session logout scheduled in {sec} s ({src}).",
+  "logout_src_manual": "manual",
+  "logout_src_schedule": "schedule",
+  "msg_logout_scheduled": "Logout warning sent ({sec} s countdown).",
+  "msg_logout_cancelled": "Logout cancelled.",
+  "logout_sched_on": "Auto-logout: ON",
+  "logout_sched_off": "Auto-logout: PAUSED",
+  "fld_logout_times": "Auto-logout times (optional, HH:MM comma-separated, e.g. 09:55, 11:55, 16:55)",
+  "fld_logout_warn": "Warning countdown before logout (seconds)",
+  "fld_logout_sched_enabled": "Enable scheduled auto-logout for this room"
 }

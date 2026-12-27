@@ -499,6 +499,44 @@ class TestLabwatchClientHooks(unittest.TestCase):
         self.assertTrue(any("rdp clear-credentials" in s for s in flat_stop))
         self.assertTrue(any("stop gnome-remote-desktop.service" in s for s in flat_stop))
 
+    def test_logout_directive_warn_once_and_execute_once(self) -> None:
+        from agent.session_agent import handle_logout_directive
+
+        rt = Path(self.tmp.name) / "rt-logout"
+        rt.mkdir()
+        (rt / "labwatch-logout.json").write_text(json.dumps({
+            "id": "lo-1",
+            "warn_sec": 60,
+            "remaining_sec": 55,
+            "execute": False,
+        }), encoding="utf-8")
+
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, **_kwargs):
+            calls.append(list(cmd))
+            return mock.MagicMock(returncode=0)
+
+        with mock.patch("agent.session_agent.shutil.which", side_effect=lambda b: f"/usr/bin/{b}" if b in ("notify-send", "loginctl") else None), \
+             mock.patch("agent.session_agent.subprocess.run", side_effect=fake_run), \
+             mock.patch.dict("os.environ", {"XDG_SESSION_ID": "42"}):
+            self.assertEqual(handle_logout_directive(rt), "warned")
+            # Second tick with same id does not spam notify-send
+            self.assertEqual(handle_logout_directive(rt), "")
+            self.assertEqual(len(calls), 1)
+            self.assertIn("notify-send", calls[0][0])
+
+            # Countdown finishes -> executes loginctl terminate-session once
+            (rt / "labwatch-logout.json").write_text(json.dumps({
+                "id": "lo-1",
+                "warn_sec": 60,
+                "remaining_sec": 0,
+                "execute": True,
+            }), encoding="utf-8")
+            self.assertEqual(handle_logout_directive(rt), "executed")
+            self.assertEqual(handle_logout_directive(rt), "")
+            self.assertEqual(calls[1], ["/usr/bin/loginctl", "terminate-session", "42"])
+
 
 if __name__ == "__main__":
     unittest.main()

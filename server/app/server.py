@@ -98,6 +98,9 @@ class LabwatchContext:
         self.wol_sender = wol_sender
         self._broadcast_lock = threading.Lock()
         self._broadcasts: dict[str, dict[str, Any]] = {}
+        self._logout_lock = threading.Lock()
+        self._logouts: dict[str, dict[str, Any]] = {}
+        self._logout_suppressed: dict[str, str] = {}
         self._access_lock = threading.RLock()
         self._access_source = "server.conf"
         override = load_access_groups_override(config.state_dir)
@@ -153,6 +156,119 @@ class LabwatchContext:
         with self._broadcast_lock:
             self._broadcasts[room_id] = rec
         return {"id": rec["id"], "kind": k, "value": val}
+
+    def schedule_logout(
+        self,
+        room_id: str,
+        *,
+        warn_sec: int = 60,
+        targets: list[str] | None = None,
+        source: str = "manual",
+        slot_key: str = "",
+        now_ts: float | None = None,
+    ) -> dict[str, Any]:
+        """Start a cancellable logout countdown for a room (or host subset)."""
+        now = float(now_ts if now_ts is not None else time.time())
+        warn = max(0, min(600, int(warn_sec)))
+        rec = {
+            "id": secrets.token_hex(6),
+            "warn_sec": warn,
+            "deadline_ts": now + warn,
+            "expires_at": now + warn + 60.0,
+            "targets": {str(h).strip().upper() for h in targets if str(h).strip()} if targets else None,
+            "source": "schedule" if source == "schedule" else "manual",
+            "slot_key": slot_key,
+        }
+        with self._logout_lock:
+            self._logouts[room_id] = rec
+            if slot_key:
+                self._logout_suppressed[room_id] = slot_key
+        return {
+            "id": rec["id"],
+            "warn_sec": warn,
+            "remaining_sec": warn,
+            "deadline_ts": int(rec["deadline_ts"]),
+            "source": rec["source"],
+            "execute": warn == 0,
+        }
+
+    def cancel_logout(self, room_id: str, *, now_dt: datetime.datetime | None = None) -> bool:
+        """Cancel any active logout countdown and suppress current schedule minute."""
+        dt = now_dt or datetime.datetime.now()
+        slot_key = dt.strftime("%Y-%m-%d %H:%M")
+        with self._logout_lock:
+            existed = self._logouts.pop(room_id, None) is not None
+            self._logout_suppressed[room_id] = slot_key
+            return existed
+
+    def _maybe_trigger_scheduled_logout(self, room_id: str, *, now_ts: float, now_dt: datetime.datetime) -> None:
+        room = self.rooms.get_room(room_id)
+        if not room or not room.get("logout_schedule_enabled"):
+            return
+        times = room.get("logout_times") or []
+        if not times:
+            return
+        hhmm = now_dt.strftime("%H:%M")
+        slot_key = now_dt.strftime("%Y-%m-%d %H:%M")
+        if hhmm not in times:
+            return
+        with self._logout_lock:
+            if room_id in self._logouts or self._logout_suppressed.get(room_id) == slot_key:
+                return
+            warn = max(10, min(600, int(room.get("logout_warn_sec", 60))))
+            self._logouts[room_id] = {
+                "id": secrets.token_hex(6),
+                "warn_sec": warn,
+                "deadline_ts": now_ts + warn,
+                "expires_at": now_ts + warn + 60.0,
+                "targets": None,
+                "source": "schedule",
+                "slot_key": slot_key,
+            }
+            self._logout_suppressed[room_id] = slot_key
+
+    def get_logout_state(
+        self,
+        room_id: str,
+        *,
+        now_ts: float | None = None,
+        now_dt: datetime.datetime | None = None,
+    ) -> dict[str, Any] | None:
+        now = float(now_ts if now_ts is not None else time.time())
+        dt = now_dt or datetime.datetime.now()
+        self._maybe_trigger_scheduled_logout(room_id, now_ts=now, now_dt=dt)
+        with self._logout_lock:
+            rec = self._logouts.get(room_id)
+            if not rec:
+                return None
+            if now >= rec["expires_at"]:
+                self._logouts.pop(room_id, None)
+                return None
+            rem = max(0, int(round(rec["deadline_ts"] - now)))
+            return {
+                "id": rec["id"],
+                "warn_sec": rec["warn_sec"],
+                "remaining_sec": rem,
+                "deadline_ts": int(rec["deadline_ts"]),
+                "source": rec["source"],
+                "execute": now >= rec["deadline_ts"],
+                "targets": set(rec["targets"]) if rec["targets"] is not None else None,
+            }
+
+    def get_logout_directive(self, room_id: str, host: str) -> dict[str, Any] | None:
+        st = self.get_logout_state(room_id)
+        if not st:
+            return None
+        targets = st["targets"]
+        if targets is not None and str(host).strip().upper() not in targets:
+            return None
+        return {
+            "id": st["id"],
+            "warn_sec": st["warn_sec"],
+            "remaining_sec": st["remaining_sec"],
+            "deadline_ts": st["deadline_ts"],
+            "execute": st["execute"],
+        }
 
     def get_broadcast_directive(self, room_id: str, host: str) -> dict[str, Any] | None:
         with self._broadcast_lock:
@@ -217,7 +333,19 @@ class LabwatchContext:
                 "last_screen_ts": live["last_screen_ts"],
                 "pending_poweroff": h_name in (room.get("pending_poweroff") or []),
             })
-        return {**room, "hosts": hosts_out, "demo": self.demo.get_room_state(room["id"])}
+        lo_st = self.get_logout_state(room["id"])
+        lo_view = (
+            {
+                "id": lo_st["id"],
+                "warn_sec": lo_st["warn_sec"],
+                "remaining_sec": lo_st["remaining_sec"],
+                "source": lo_st["source"],
+                "execute": lo_st["execute"],
+            }
+            if lo_st
+            else None
+        )
+        return {**room, "hosts": hosts_out, "demo": self.demo.get_room_state(room["id"]), "logout_pending": lo_view}
 
 
 class LabwatchHTTPServer(ThreadingHTTPServer):
@@ -535,6 +663,9 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             bc = ctx.get_broadcast_directive(str(pol.get("room_id") or ""), host)
             if bc:
                 pol["broadcast"] = bc
+            lo = ctx.get_logout_directive(str(pol.get("room_id") or ""), host)
+            if lo:
+                pol["logout"] = lo
             self._send_json(pol)
             return
 
@@ -971,6 +1102,38 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     ip=self._client_ip(), details={"kind": bc["kind"], "targets": targets or "all"},
                 )
                 self._send_json({"ok": True, "broadcast": bc})
+                return
+
+            if action == "logout":
+                sub = parts[5] if len(parts) >= 6 else ""
+                if sub == "cancel":
+                    cancelled = ctx.cancel_logout(room_id)
+                    ctx.audit.record("room.logout_cancel", actor=sess["u"], target=room_id, ok=True, ip=self._client_ip(), details={"cancelled": cancelled})
+                    self._send_json({"ok": True, "cancelled": cancelled})
+                    return
+                if sub == "schedule":
+                    enabled = bool(body.get("enabled", False))
+                    updated_room = ctx.rooms.set_logout_schedule_enabled(room_id, enabled)
+                    if not updated_room:
+                        self._send_json({"ok": False, "error": "room_not_found"}, 404)
+                        return
+                    if not enabled:
+                        ctx.cancel_logout(room_id)
+                    ctx.audit.record("room.logout_schedule", actor=sess["u"], target=room_id, ok=True, ip=self._client_ip(), details={"enabled": enabled})
+                    self._send_json({"ok": True, "logout_schedule_enabled": enabled})
+                    return
+                raw_hosts = body.get("hosts")
+                targets = [sanitize_host(str(h)) for h in raw_hosts if sanitize_host(str(h))] if isinstance(raw_hosts, list) and raw_hosts else None
+                try:
+                    warn_sec = int(body.get("warn_sec", room.get("logout_warn_sec", 60)))
+                except (TypeError, ValueError):
+                    warn_sec = 60
+                lo = ctx.schedule_logout(room_id, warn_sec=warn_sec, targets=targets, source="manual")
+                ctx.audit.record(
+                    "room.logout", actor=sess["u"], target=room_id, ok=True,
+                    ip=self._client_ip(), details={"warn_sec": lo["warn_sec"], "targets": targets or "all"},
+                )
+                self._send_json({"ok": True, "logout": lo})
                 return
 
             if action == "wol":
