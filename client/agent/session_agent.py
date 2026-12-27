@@ -225,6 +225,29 @@ def handle_logout_directive(rt_dir: Path) -> str:
             src.unlink(missing_ok=True)
         except OSError:
             pass
+        # Prefer graceful DE-native logout over raw `loginctl terminate-session`:
+        # terminating KWin/Wayland abruptly can strand Arch/SDDM on a blinking VT cursor.
+        desk = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
+        if "kde" in desk:
+            for qd in ("qdbus6", "qdbus"):
+                qd_bin = shutil.which(qd)
+                if qd_bin:
+                    res = subprocess.run(
+                        [qd_bin, "org.kde.Shutdown", "/Shutdown", "logout"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                    )
+                    if res.returncode == 0:
+                        return "executed"
+        elif "gnome" in desk:
+            gsq = shutil.which("gnome-session-quit")
+            if gsq:
+                res = subprocess.run(
+                    [gsq, "--logout", "--no-prompt"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                )
+                if res.returncode == 0:
+                    return "executed"
+
         loginctl = shutil.which("loginctl")
         if loginctl:
             sid = (os.environ.get("XDG_SESSION_ID") or "").strip()

@@ -526,7 +526,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertIn("notify-send", calls[0][0])
 
-            # Countdown finishes -> executes loginctl terminate-session once
+            # Countdown finishes -> executes loginctl terminate-session once when no DE helper
             (rt / "labwatch-logout.json").write_text(json.dumps({
                 "id": "lo-1",
                 "warn_sec": 60,
@@ -536,6 +536,20 @@ class TestLabwatchClientHooks(unittest.TestCase):
             self.assertEqual(handle_logout_directive(rt), "executed")
             self.assertEqual(handle_logout_directive(rt), "")
             self.assertEqual(calls[1], ["/usr/bin/loginctl", "terminate-session", "42"])
+
+        # KDE Plasma prefers graceful qdbus6 org.kde.Shutdown /Shutdown logout over loginctl
+        calls.clear()
+        (rt / "labwatch-logout.json").write_text(json.dumps({
+            "id": "lo-kde",
+            "warn_sec": 60,
+            "remaining_sec": 0,
+            "execute": True,
+        }), encoding="utf-8")
+        with mock.patch("agent.session_agent.shutil.which", side_effect=lambda b: f"/usr/bin/{b}" if b in ("qdbus6", "loginctl") else None), \
+             mock.patch("agent.session_agent.subprocess.run", side_effect=fake_run), \
+             mock.patch.dict("os.environ", {"XDG_CURRENT_DESKTOP": "KDE", "XDG_SESSION_ID": "42"}):
+            self.assertEqual(handle_logout_directive(rt), "executed")
+            self.assertEqual(calls, [["/usr/bin/qdbus6", "org.kde.Shutdown", "/Shutdown", "logout"]])
 
 
 if __name__ == "__main__":
