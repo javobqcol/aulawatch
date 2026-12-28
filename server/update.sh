@@ -91,6 +91,13 @@ print(d.get("ui_url", ""), d.get("health_url", ""))
     fi
 fi
 
+# Register Contract v1 DC backup include list so linux-ad-gpo-backup captures LabWatch state
+if [ -d /etc/linux-ad-gpo ]; then
+    install -d -m 0755 /etc/linux-ad-gpo/backup-include.d
+    printf '/etc/labwatch\n/var/lib/labwatch\n' > /etc/linux-ad-gpo/backup-include.d/labwatch.list
+    chmod 0644 /etc/linux-ad-gpo/backup-include.d/labwatch.list
+fi
+
 # Ensure service user can atomically update rooms.json inside /etc/labwatch
 if [ -d /etc/labwatch ] && getent group labwatch >/dev/null 2>&1; then
     chown root:labwatch /etc/labwatch
