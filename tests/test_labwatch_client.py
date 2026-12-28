@@ -551,6 +551,24 @@ class TestLabwatchClientHooks(unittest.TestCase):
             self.assertEqual(handle_logout_directive(rt), "executed")
             self.assertEqual(calls, [["/usr/bin/qdbus6", "org.kde.Shutdown", "/Shutdown", "logout"]])
 
+    def test_detect_active_session_ignores_gdm_greeter_closing_and_tty(self) -> None:
+        from agent.heartbeat import detect_active_session
+
+        def fake_check_output(cmd, **_kwargs):
+            if "list-sessions" in cmd:
+                return "1 60578 gdm-greeter seat0 tty1\n2 10001 student seat0 tty2\n3 10002 olduser seat0\n"
+            sid = cmd[2]
+            if sid == "1":
+                return "Name=gdm-greeter\nUser=60578\nActive=yes\nState=active\nClass=greeter\nType=wayland\n"
+            if sid == "2":
+                return "Name=student\nUser=10001\nActive=yes\nState=closing\nClass=user\nType=wayland\n"
+            if sid == "3":
+                return "Name=olduser\nUser=10002\nActive=yes\nState=active\nClass=user\nType=tty\n"
+            return ""
+
+        with mock.patch("agent.heartbeat.subprocess.check_output", side_effect=fake_check_output):
+            self.assertEqual(detect_active_session(), ("", 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

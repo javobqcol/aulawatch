@@ -37,12 +37,40 @@ def detect_active_session() -> tuple[str, int, int]:
             continue
         sid = parts[0]
         try:
-            u = subprocess.check_output(["loginctl", "show-session", sid, "-p", "Name", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip()
-            uid = int(subprocess.check_output(["loginctl", "show-session", sid, "-p", "User", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip())
-            active = subprocess.check_output(["loginctl", "show-session", sid, "-p", "Active", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip()
+            raw = subprocess.check_output(
+                [
+                    "loginctl", "show-session", sid,
+                    "-p", "Name", "-p", "User", "-p", "Active",
+                    "-p", "State", "-p", "Class", "-p", "Type",
+                ],
+                text=True, stderr=subprocess.DEVNULL, timeout=2,
+            )
         except Exception:
             continue
-        if not u or u in ("sddm", "plasmalogin", "root") or uid < 1000:
+        props: dict[str, str] = {}
+        for pline in raw.splitlines():
+            if "=" in pline:
+                k, v = pline.split("=", 1)
+                props[k.strip()] = v.strip()
+        u = props.get("Name", "")
+        try:
+            uid = int(props.get("User", "0") or "0")
+        except ValueError:
+            continue
+        active = props.get("Active", "")
+        state = props.get("State", "")
+        sclass = props.get("Class", "")
+        stype = props.get("Type", "")
+        if not u or uid < 1000:
+            continue
+        if u in ("sddm", "plasmalogin", "gdm", "gdm3", "lightdm", "root") or u.startswith("gdm-greeter"):
+            continue
+        # Ignore greeters, background managers, SSH/TTY, and closing/lingering sessions
+        if sclass and sclass != "user":
+            continue
+        if state and state != "active":
+            continue
+        if stype and stype not in ("wayland", "x11"):
             continue
         try:
             gid = pwd.getpwnam(u).pw_gid
@@ -50,7 +78,7 @@ def detect_active_session() -> tuple[str, int, int]:
             gid = uid
         if active == "yes" and uid >= 10000:
             return u, uid, gid
-        if not fallback[0]:
+        if active == "yes" and not fallback[0]:
             fallback = (u, uid, gid)
     return fallback
 
