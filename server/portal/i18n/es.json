@@ -108,5 +108,7 @@
   "logout_sched_off": "Auto-cierre: PAUSADO",
   "fld_logout_times": "Horas de auto-cierre (opcional, HH:MM separadas por coma, ej. 09:55, 11:55, 16:55)",
   "fld_logout_warn": "Aviso previo antes de cerrar sesión (segundos)",
-  "fld_logout_sched_enabled": "Activar auto-cierre por horario en este salón"
+  "fld_logout_sched_enabled": "Activar auto-cierre por horario en este salón",
+  "modal_logout_title": "Confirmar Cierre de Sesión ({target})",
+  "modal_logout_hint": "Vuelve a escribir tu contraseña de Active Directory para iniciar la cuenta regresiva de cierre de sesión."
 }

@@ -108,5 +108,7 @@
   "logout_sched_off": "Auto-logout: PAUSED",
   "fld_logout_times": "Auto-logout times (optional, HH:MM comma-separated, e.g. 09:55, 11:55, 16:55)",
   "fld_logout_warn": "Warning countdown before logout (seconds)",
-  "fld_logout_sched_enabled": "Enable scheduled auto-logout for this room"
+  "fld_logout_sched_enabled": "Enable scheduled auto-logout for this room",
+  "modal_logout_title": "Confirm Log Out ({target})",
+  "modal_logout_hint": "Re-enter your Active Directory password to start the logout warning countdown."
 }

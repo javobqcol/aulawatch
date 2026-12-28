@@ -519,7 +519,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         with mock.patch("agent.session_agent.shutil.which", side_effect=lambda b: f"/usr/bin/{b}" if b in ("notify-send", "loginctl") else None), \
              mock.patch("agent.session_agent.subprocess.run", side_effect=fake_run), \
-             mock.patch.dict("os.environ", {"XDG_SESSION_ID": "42"}):
+             mock.patch.dict("os.environ", {"XDG_SESSION_ID": "42", "XDG_CURRENT_DESKTOP": ""}):
             self.assertEqual(handle_logout_directive(rt), "warned")
             # Second tick with same id does not spam notify-send
             self.assertEqual(handle_logout_directive(rt), "")

@@ -1122,6 +1122,11 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     ctx.audit.record("room.logout_schedule", actor=sess["u"], target=room_id, ok=True, ip=self._client_ip(), details={"enabled": enabled})
                     self._send_json({"ok": True, "logout_schedule_enabled": enabled})
                     return
+                password = str(body.get("password") or "")
+                if not ctx.auth.verify_credentials(sess["u"], password):
+                    ctx.audit.record("room.logout", actor=sess["u"], target=room_id, ok=False, ip=self._client_ip(), details={"reason": "bad_password"})
+                    self._send_json({"ok": False, "error": "password_verification_failed"}, 403)
+                    return
                 raw_hosts = body.get("hosts")
                 targets = [sanitize_host(str(h)) for h in raw_hosts if sanitize_host(str(h))] if isinstance(raw_hosts, list) and raw_hosts else None
                 try:

@@ -864,10 +864,18 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         )
         self.assertEqual(st, 403)
 
+        # Manual logout requires AD password confirmation (403 without / wrong password)
+        st, _, _ = self._req(
+            "POST", "/api/v1/rooms/lab1/logout",
+            {"warn_sec": 45, "hosts": ["LAB1-PC01"], "password": "wrong"},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 403)
+
         # Manual logout countdown visible only on target room agents
         st, _, raw = self._req(
             "POST", "/api/v1/rooms/lab1/logout",
-            {"warn_sec": 45, "hosts": ["LAB1-PC01"]},
+            {"warn_sec": 45, "hosts": ["LAB1-PC01"], "password": "teachpass"},
             {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
         )
         self.assertEqual(st, 200)

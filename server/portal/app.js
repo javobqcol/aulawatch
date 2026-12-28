@@ -701,6 +701,33 @@
     updateBatchBar();
   }
 
+  function openLogoutModal(room, hostsList, label) {
+    const inpPw = el("input", { type: "password", placeholder: "••••••••" });
+    openModal(t("modal_logout_title", { target: label }), [
+      el("p", { class: "muted", text: t("modal_logout_hint") }),
+      el("label", {}, [t("fld_password"), inpPw]),
+    ], [
+      { label: t("btn_cancel"), onClick: closeModal },
+      {
+        label: t("btn_confirm"), cls: "danger",
+        onClick: async () => {
+          try {
+            const res = await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout`, {
+              method: "POST",
+              body: JSON.stringify({ hosts: hostsList, warn_sec: Number(room.logout_warn_sec || 60), password: inpPw.value }),
+            });
+            closeModal();
+            showToast(t("msg_logout_scheduled", { sec: res.logout?.warn_sec || 60 }));
+            await refreshRooms();
+          } catch (err) {
+            showToast(err.message === "password_verification_failed" ? t("err_bad_password") : err.message, true);
+          }
+        },
+      },
+    ]);
+    inpPw.focus();
+  }
+
   function openPoweroffModal(room, hostsList, label) {
     const inpPw = el("input", { type: "password", placeholder: "••••••••" });
     openModal(t("modal_poweroff_title", { target: label }), [
@@ -1452,18 +1479,12 @@
 
     const btnLogoutRoom = $("btn_logout_room");
     if (btnLogoutRoom) {
-      btnLogoutRoom.addEventListener("click", async () => {
+      btnLogoutRoom.addEventListener("click", () => {
         const room = getCurrentRoom();
         if (!room) return;
         const hosts = Array.from(SELECTED_HOSTS);
-        try {
-          const res = await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout`, {
-            method: "POST",
-            body: JSON.stringify({ hosts, warn_sec: Number(room.logout_warn_sec || 60) }),
-          });
-          showToast(t("msg_logout_scheduled", { sec: res.logout?.warn_sec || 60 }));
-          await refreshRooms();
-        } catch (err) { showToast(err.message, true); }
+        const label = hosts.length ? t("batch_selected", { n: hosts.length }) : room.name;
+        openLogoutModal(room, hosts, label);
       });
     }
     const btnLogoutCancel = $("btn_logout_cancel");
