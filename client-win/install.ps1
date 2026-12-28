@@ -33,16 +33,20 @@ $cfg = [ordered]@{
 }
 $cfg | ConvertTo-Json | Set-Content -Encoding UTF8 -Path $CfgDest
 
-# Restrict agent.json ACL to Administrators + SYSTEM + Users read (hide from edits)
-icacls $InstallDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "Users:(OI)(CI)RX" | Out-Null
+# Restrict agent.json ACL using language-independent Well-Known SIDs
+# (S-1-5-18=SYSTEM, S-1-5-32-544=Administrators, S-1-5-32-545=Users)
+icacls $InstallDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" | Out-Null
 
 $action = New-ScheduledTaskAction -Execute $ExeDest -Argument "--config `"$CfgDest`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn
-$principal = New-ScheduledTaskPrincipal -GroupId "BUILTIN\Users" -RunLevel Limited
+$principal = New-ScheduledTaskPrincipal -GroupId "S-1-5-32-545" -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -ErrorAction Stop | Out-Null
 Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if (-not (Get-Process -Name "labwatch-agent-win" -ErrorAction SilentlyContinue)) {
+    Start-Process -FilePath $ExeDest -ArgumentList "--config `"$CfgDest`""
+}
 
 Write-Host "OK: LabWatch Windows Agent installed and scheduled ($TaskName)." -ForegroundColor Green
