@@ -7,9 +7,20 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
+
+func logErr(msg string) {
+	p := filepath.Join(os.TempDir(), "labwatch-agent.log")
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), msg)
+}
 
 type AgentState struct {
 	lastScreenSHA   string
@@ -120,11 +131,16 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 		frames = 4
 	}
 	for i := 0; i < frames; i++ {
-		if jpg, err := CaptureScreenJPEG(focus); err == nil && len(jpg) > 0 {
+		jpg, err := CaptureScreenJPEG(focus)
+		if err != nil {
+			logErr("capture: " + err.Error())
+		} else if len(jpg) > 0 {
 			sum := sha256.Sum256(jpg)
 			digest := hex.EncodeToString(sum[:])
 			if digest != st.lastScreenSHA {
-				if api.UploadScreen(jpg) == nil {
+				if uerr := api.UploadScreen(jpg); uerr != nil {
+					logErr("upload: " + uerr.Error())
+				} else {
 					st.lastScreenSHA = digest
 				}
 			}
