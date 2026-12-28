@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+)
+
+type AgentState struct {
+	lastScreenSHA   string
+	lastBroadcastID string
+	warnedLogoutID  string
+	doneLogoutID    string
+}
+
+func msgTitle(lang, key string) string {
+	es := strings.HasPrefix(strings.ToLower(lang), "es")
+	switch key {
+	case "broadcast":
+		if es {
+			return "Mensaje del docente"
+		}
+		return "Message from teacher"
+	case "logout_warn":
+		if es {
+			return "Cierre de sesión próximo"
+		}
+		return "Session Closing Soon"
+	case "attention":
+		if es {
+			return "Modo Atención"
+		}
+		return "Attention Mode"
+	}
+	return "LabWatch"
+}
+
+func logoutWarnBody(lang string, sec int) string {
+	if strings.HasPrefix(strings.ToLower(lang), "es") {
+		return fmt.Sprintf("¡Guarda tu trabajo! Esta sesión se cerrará en %d segundos.", sec)
+	}
+	return fmt.Sprintf("Save your work! This session will close in %d seconds.", sec)
+}
+
+func runTick(api *APIClient, cfg Config, st *AgentState) {
+	user := DetectActiveUser()
+	sessionState := "sddm"
+	if user != "" {
+		sessionState = "active"
+	}
+
+	mode := "normal"
+	focus := false
+	if pol, err := api.FetchPolicy(); err == nil && pol != nil {
+		if m := strings.ToLower(strings.TrimSpace(pol.Mode)); m != "" {
+			mode = m
+		}
+		focus = pol.Focus
+
+		if pol.Poweroff {
+			_ = api.SendHeartbeat(HeartbeatPayload{
+				Host:          cfg.Hostname,
+				ActiveUser:    user,
+				SessionState:  "poweroff",
+				Mode:          mode,
+				AgentVersion:  AgentVersion,
+				DisplayScale:  1.0,
+				RemoteBackend: "win-rdp",
+				AckPoweroff:   true,
+			})
+			_ = PowerOffHost()
+			return
+		}
+
+		if pol.Broadcast != nil && pol.Broadcast.ID != "" && pol.Broadcast.ID != st.lastBroadcastID {
+			st.lastBroadcastID = pol.Broadcast.ID
+			switch strings.ToLower(pol.Broadcast.Kind) {
+			case "message":
+				if pol.Broadcast.Value != "" {
+					ShowMessageBox(msgTitle(cfg.Lang, "broadcast"), pol.Broadcast.Value, false)
+				}
+			case "url":
+				_ = OpenURL(pol.Broadcast.Value)
+			}
+		}
+
+		if pol.Logout != nil && pol.Logout.ID != "" && pol.Logout.ID != st.doneLogoutID {
+			if pol.Logout.Execute {
+				st.doneLogoutID = pol.Logout.ID
+				_ = LogoutUser()
+				return
+			} else if pol.Logout.ID != st.warnedLogoutID {
+				st.warnedLogoutID = pol.Logout.ID
+				ShowMessageBox(msgTitle(cfg.Lang, "logout_warn"), logoutWarnBody(cfg.Lang, pol.Logout.RemainingSec), true)
+			}
+		}
+	}
+
+	_ = api.SendHeartbeat(HeartbeatPayload{
+		Host:          cfg.Hostname,
+		ActiveUser:    user,
+		SessionState:  sessionState,
+		Mode:          mode,
+		AgentVersion:  AgentVersion,
+		DisplayScale:  1.0,
+		RemoteBackend: "win-rdp",
+	})
+
+	if user == "" {
+		return
+	}
+
+	frames := 1
+	if focus {
+		frames = 4
+	}
+	for i := 0; i < frames; i++ {
+		if jpg, err := CaptureScreenJPEG(focus); err == nil && len(jpg) > 0 {
+			sum := sha256.Sum256(jpg)
+			digest := hex.EncodeToString(sum[:])
+			if digest != st.lastScreenSHA {
+				if api.UploadScreen(jpg) == nil {
+					st.lastScreenSHA = digest
+				}
+			}
+		}
+		if i+1 < frames {
+			time.Sleep(900 * time.Millisecond)
+		}
+	}
+}
+
+func main() {
+	cfgPath := flag.String("config", DefaultConfigPath(), "Path to agent.json configuration file")
+	showVer := flag.Bool("version", false, "Print agent version and exit")
+	flag.Parse()
+
+	if *showVer {
+		fmt.Println("labwatch-agent-win", AgentVersion)
+		return
+	}
+
+	cfg, err := LoadConfig(*cfgPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "labwatch-agent-win: failed to load %s: %v\n", *cfgPath, err)
+		os.Exit(1)
+	}
+
+	api, err := NewAPIClient(cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "labwatch-agent-win: invalid API config: %v\n", err)
+		os.Exit(1)
+	}
+
+	st := &AgentState{}
+	interval := time.Duration(cfg.PollSec) * time.Second
+	for {
+		runTick(api, cfg, st)
+		time.Sleep(interval)
+	}
+}

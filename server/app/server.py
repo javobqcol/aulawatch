@@ -1035,7 +1035,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                 guac_js_ok = (Path(ctx.config.portal_dir) / "vendor" / "guacamole-common.min.js").is_file()
                 req_proto = str(body.get("protocol") or "").strip().lower()
                 host_backend = str(host_entry.get("remote_backend") or "").strip().lower()
-                use_rdp = bool(rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend == "grd-rdp"))
+                use_rdp = bool(rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend in ("grd-rdp", "win-rdp")))
                 protocol = "rdp" if use_rdp else "vnc"
                 rsess = ctx.remote.start_or_refresh(
                     host=host, room_id=room_id, actor=sess["u"], host_ip=host_ip, view_only=view_only, protocol=protocol,
