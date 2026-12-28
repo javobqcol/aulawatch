@@ -31,7 +31,9 @@ $cfg = [ordered]@{
     poll_sec             = 4
     lang                 = $Lang
 }
-$cfg | ConvertTo-Json | Set-Content -Encoding UTF8 -Path $CfgDest
+# Write UTF-8 without BOM so JSON parsers never choke on PowerShell 5.1 output
+$jsonText = $cfg | ConvertTo-Json
+[System.IO.File]::WriteAllText($CfgDest, $jsonText, (New-Object System.Text.UTF8Encoding($false)))
 
 # Restrict agent.json ACL using language-independent Well-Known SIDs
 # (S-1-5-18=SYSTEM, S-1-5-32-544=Administrators, S-1-5-32-545=Users)
