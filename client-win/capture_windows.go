@@ -80,9 +80,9 @@ func CaptureScreenJPEG(focus bool) ([]byte, error) {
 	defer procDeleteObject.Call(hBmp)
 
 	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
-	defer procSelectObject.Call(hdcMem, oldObj)
-
 	ok, _, _ := procBitBlt.Call(hdcMem, 0, 0, uintptr(srcW), uintptr(srcH), hdcScreen, 0, 0, srccopy)
+	// Microsoft GDI requirement: hBmp MUST be deselected from hdcMem before calling GetDIBits.
+	procSelectObject.Call(hdcMem, oldObj)
 	if ok == 0 {
 		return nil, fmt.Errorf("BitBlt failed")
 	}
