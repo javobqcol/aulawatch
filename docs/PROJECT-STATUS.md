@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-26
-- **Active milestone:** **v2.3.0 Released (`main` + `dev`)** — Ships universal `guacd:1.6.0` RDP backend (`install-guacd.sh`, pure-stdlib `server/app/guac_proxy.py` with NLA + 32 bpp + internal ping, self-hosted `guacamole-common.min.js` v1.6.0, `/api/v1/rooms/<room>/remote/<host>/rdp-ws`), race-free `remote_ticket_id` readiness handshake (verified live on Ubuntu 26.04 GNOME 50.2 `V2-UBUNTU`), GNOME-only `install-agent.sh` skipping KDE packages, and intact `noVNC` for KDE / Fedora GNOME VNC. **28/28 unit/integration tests passing**.
-- **Next agreed milestone:** Real-school Demo Mode testing (and `CropTarget` region capture evaluation).
+- **Last updated:** 2026-12-28
+- **Active milestone:** **v2.3.0 Released (`main` `c0cf17e`) + `dev` (`b5e2e4f`)** — Ships universal `guacd:1.6.0` RDP backend (`install-guacd.sh`, NLA + 32 bpp, `guacamole-common.min.js` v1.6.0, race-free `remote_ticket_id`), GNOME-only `install-agent.sh` (skips KDE deps + `dpkg -s` skip), zero-flicker preload-swap thumbnails, SHA-256 idle screen fix, `server/update.sh --pull` (`/etc/labwatch` `0770 root:labwatch` + `backup-include.d/labwatch.list`), **manual & scheduled room auto-logout** (AD password confirmation + graceful `gdbus`/DE logout + `gdm-greeter`/closing/tty filter). **31/31 unit/integration tests passing**.
+- **Next agreed milestone (PRIORITY #1):** **Windows Agent prototype (`labwatch-windows-agent`, native Go — separate repo)** speaking existing `/api/v1/agent/{heartbeat,policy,screen}` (RDP built-in via existing `guacd:1.6.0`, Attention overlay, Exam Mode registry/browser policies, USB lock, `shutdown /l`). Then promote `labwatch` `dev → main` and `linux-ad-gpo` `dev → main` (DR suite + `server-ops` addon).
 
 ---
 
