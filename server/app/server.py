@@ -140,6 +140,8 @@ class LabwatchContext:
         if k not in ("message", "url") or not val:
             raise ValueError("invalid_broadcast")
         if k == "url":
+            if "://" not in val and not val.lower().startswith(("javascript:", "data:", "file:", "vbscript:")):
+                val = "https://" + val
             parsed = urlparse(val)
             if parsed.scheme not in ("http", "https") or not parsed.netloc:
                 raise ValueError("invalid_url")
