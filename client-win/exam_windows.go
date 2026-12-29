@@ -104,23 +104,29 @@ func CloseBrowsersForExam(title, body string) {
 	}()
 }
 
-// SyncRemoteRDP prepares or cleans up an ephemeral local RDP account (language-independent SID S-1-5-32-555)
-// and enables Windows Terminal Services (best-effort when running elevated).
+// SyncRemoteRDP prepares or cleans up an ephemeral local RDP account (language-independent SID S-1-5-32-555),
+// enables Windows Terminal Services, and opens TCP 3389 with a language-independent firewall rule.
 func SyncRemoteRDP(active bool, username, password string) {
 	if username == "" {
 		username = "labwatch"
 	}
 	if !active {
 		_ = runHidden("net", "user", username, "/delete")
+		_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
 		return
 	}
-	// Enable RDP on :3389 (best-effort; requires admin/SYSTEM)
+	// Enable RDP on :3389 and ensure TermService is running (requires admin/SYSTEM)
 	regAdd(`HKLM\System\CurrentControlSet\Control\Terminal Server`, "fDenyTSConnections", "REG_DWORD", "0")
-	_ = runHidden("netsh", "advfirewall", "firewall", "set", "rule", "group=remote desktop", "new", "enable=Yes")
+	regAdd(`HKLM\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp`, "UserAuthentication", "REG_DWORD", "1")
+	_ = runHidden("sc", "config", "TermService", "start=", "auto")
+	_ = runHidden("sc", "start", "TermService")
+	// Language-independent firewall rule (works on EN/ES/any Windows locale)
+	_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
+	_ = runHidden("netsh", "advfirewall", "firewall", "add", "rule", "name=LabWatch RDP", "dir=in", "action=allow", "protocol=TCP", "localport=3389")
 	if password != "" {
 		_ = runHidden("net", "user", username, password, "/add", "/yes")
 		_ = runHidden("net", "user", username, password)
-		// Add to Remote Desktop Users via language-independent SID/name fallback
+		// Add to Remote Desktop Users via language-independent Well-Known SID
 		_ = runHidden("powershell", "-NoProfile", "-Command",
 			fmt.Sprintf(`try { Add-LocalGroupMember -SID "S-1-5-32-555" -Member "%s" -ErrorAction SilentlyContinue } catch {}`, username))
 	}
