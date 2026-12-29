@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -122,5 +123,30 @@ func TestAPIClientPolicyAndHeartbeat(t *testing.T) {
 	defer mu.Unlock()
 	if seenTok != "tok-abc" || seenHB.RemoteBackend != "win-rdp" {
 		t.Fatalf("unexpected server capture: tok=%q hb=%+v", seenTok, seenHB)
+	}
+}
+
+func TestMirrorWSFramingAndAccept(t *testing.T) {
+	// RFC 6455 section 1.3 known test vector
+	want := "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+	if got := computeWSAccept("dGhlIHNhbXBsZSBub25jZQ=="); got != want {
+		t.Fatalf("computeWSAccept mismatch: got %q want %q", got, want)
+	}
+
+	var buf bytes.Buffer
+	payload := []byte(`{"t":"move","x":0.5,"y":0.25}`)
+	if err := writeMaskedWSFrame(&buf, 0x1, payload); err != nil {
+		t.Fatalf("writeMaskedWSFrame failed: %v", err)
+	}
+	op, got, err := readServerWSFrame(&buf, 1024)
+	if err != nil {
+		t.Fatalf("readServerWSFrame failed: %v", err)
+	}
+	if op != 0x1 || !bytes.Equal(got, payload) {
+		t.Fatalf("roundtrip mismatch: op=%d got=%q", op, got)
+	}
+	var ev InputEvent
+	if err := json.Unmarshal(got, &ev); err != nil || ev.Type != "move" || ev.X != 0.5 || ev.Y != 0.25 {
+		t.Fatalf("InputEvent decode failed: ev=%+v err=%v", ev, err)
 	}
 }

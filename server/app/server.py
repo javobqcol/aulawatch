@@ -35,6 +35,7 @@ from .guac_proxy import (
     handshake_guacd_rdp,
     is_guacd_available,
 )
+from .mirror_relay import MirrorRelay
 from .remote import RemoteSessionManager, bridge_websocket_to_vnc, compute_ws_accept, connect_vnc_with_retry
 from .rooms import RoomManager
 from .screens import MAX_JPEG_BYTES, ScreenStore, sanitize_host
@@ -94,6 +95,7 @@ class LabwatchContext:
         self.sessions = sessions or SessionManager(secret, ttl_sec=config.session_ttl_sec, secure_cookie=config.tls_enabled)
         self.audit = audit or AuditLogger(config.audit_log)
         self.remote = remote or RemoteSessionManager(vnc_port=config.vnc_port, rdp_port=config.rdp_port)
+        self.mirror_relay = MirrorRelay()
         self.demo = demo or DemoSessionManager(mediamtx_bin=config.mediamtx_bin, mediamtx_url=config.mediamtx_url)
         self.wol_sender = wol_sender
         self._broadcast_lock = threading.Lock()
@@ -613,6 +615,75 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         finally:
             ctx.remote.stop(host, room_id=room_id, ticket_id=ticket_id)
 
+    def _complete_ws_handshake(self, *, subprotocol: str = "") -> bool:
+        ws_key = (self.headers.get("Sec-WebSocket-Key") or "").strip()
+        upgrade = (self.headers.get("Upgrade") or "").strip().lower()
+        if upgrade != "websocket" or not ws_key:
+            self._send_json({"ok": False, "error": "websocket_upgrade_required"}, 426)
+            return False
+        accept = compute_ws_accept(ws_key)
+        lines = [
+            "HTTP/1.1 101 Switching Protocols",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            f"Sec-WebSocket-Accept: {accept}",
+        ]
+        if subprotocol:
+            lines.append(f"Sec-WebSocket-Protocol: {subprotocol}")
+        self.connection.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
+        self.close_connection = True
+        return True
+
+    def _handle_agent_mirror_ws(self, host: str, ticket_id: str) -> None:
+        ctx = self.server.ctx
+        if not self._require_agent():
+            return
+        remote_sess = ctx.remote.validate_agent_ticket(host=host, ticket_id=ticket_id, protocol="mirror")
+        if not remote_sess:
+            self._send_json({"ok": False, "error": "invalid_or_expired_ticket"}, 403)
+            return
+        if not self._complete_ws_handshake():
+            return
+        ctx.audit.record(
+            "remote.mirror_agent_connected",
+            actor="agent", target=f"{remote_sess.room_id}:{host}", ok=True, ip=self._client_ip(),
+        )
+        ctx.mirror_relay.pump_agent(
+            host, ticket_id, self.connection,
+            on_activity=lambda: ctx.remote.touch(host, ticket_id),
+        )
+
+    def _handle_viewer_mirror_ws(self, room_id: str, host: str, ticket_id: str) -> None:
+        ctx = self.server.ctx
+        sess = self._require_session()
+        if not sess:
+            return
+        room = ctx.rooms.get_room(room_id)
+        if not room:
+            self._send_json({"ok": False, "error": "room_not_found"}, 404)
+            return
+        if not ctx.rooms.user_can_access_room(sess["role"], set(sess.get("groups") or []), room):
+            self._send_json({"ok": False, "error": "forbidden"}, 403)
+            return
+        remote_sess = ctx.remote.validate_ws_ticket(room_id=room_id, host=host, ticket_id=ticket_id)
+        if not remote_sess or remote_sess.protocol != "mirror":
+            self._send_json({"ok": False, "error": "invalid_or_expired_ticket"}, 403)
+            return
+        if not self._complete_ws_handshake():
+            return
+        ctx.audit.record(
+            "remote.mirror_viewer_connected",
+            actor=sess["u"], target=f"{room_id}:{host}", ok=True, ip=self._client_ip(),
+        )
+        try:
+            ctx.mirror_relay.pump_viewer(
+                host, ticket_id, self.connection,
+                view_only=remote_sess.view_only,
+                on_activity=lambda: ctx.remote.touch(host, ticket_id),
+            )
+        finally:
+            ctx.remote.stop(host, room_id=room_id, ticket_id=ticket_id)
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -730,18 +801,31 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(blob, "image/jpeg", cache_control="no-store")
             return
 
+        # Agent outbound mirror WebSocket: /api/v1/agent/mirror/ws?host=<HOST>&ticket=<ID>
+        if path == "/api/v1/agent/mirror/ws":
+            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Labwatch-Host") or "")
+            ticket_id = qs.get("ticket", [""])[0]
+            if not host or not ticket_id:
+                self._send_json({"ok": False, "error": "invalid_host_or_ticket"}, 400)
+                return
+            self._handle_agent_mirror_ws(host, ticket_id)
+            return
+
         # WebSocket proxies for interactive remote control:
-        #   noVNC: /api/v1/rooms/<room>/remote/<host>/ws?ticket=<id>
-        #   guacd: /api/v1/rooms/<room>/remote/<host>/rdp-ws?ticket=<id>
+        #   noVNC:  /api/v1/rooms/<room>/remote/<host>/ws?ticket=<id>
+        #   guacd:  /api/v1/rooms/<room>/remote/<host>/rdp-ws?ticket=<id>
+        #   mirror: /api/v1/rooms/<room>/remote/<host>/mirror-ws?ticket=<id>
         parts = [p for p in path.split("/") if p]
-        if len(parts) == 7 and parts[:3] == ["api", "v1", "rooms"] and parts[4] == "remote" and parts[6] in ("ws", "rdp-ws"):
+        if len(parts) == 7 and parts[:3] == ["api", "v1", "rooms"] and parts[4] == "remote" and parts[6] in ("ws", "rdp-ws", "mirror-ws"):
             room_id = unquote(parts[3])
             host = sanitize_host(unquote(parts[5]))
             ticket_id = qs.get("ticket", [""])[0]
             if not host:
                 self._send_json({"ok": False, "error": "invalid_host"}, 400)
                 return
-            if parts[6] == "rdp-ws":
+            if parts[6] == "mirror-ws":
+                self._handle_viewer_mirror_ws(room_id, host, ticket_id)
+            elif parts[6] == "rdp-ws":
                 self._handle_remote_rdp_ws(room_id, host, ticket_id)
             else:
                 self._handle_remote_ws(room_id, host, ticket_id)
@@ -1037,8 +1121,9 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                 guac_js_ok = (Path(ctx.config.portal_dir) / "vendor" / "guacamole-common.min.js").is_file()
                 req_proto = str(body.get("protocol") or "").strip().lower()
                 host_backend = str(host_entry.get("remote_backend") or "").strip().lower()
-                use_rdp = bool(rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend in ("grd-rdp", "win-rdp")))
-                protocol = "rdp" if use_rdp else "vnc"
+                use_mirror = bool(req_proto == "mirror" or host_backend == "win-mirror")
+                use_rdp = bool(not use_mirror and rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend in ("grd-rdp", "win-rdp")))
+                protocol = "mirror" if use_mirror else ("rdp" if use_rdp else "vnc")
                 rsess = ctx.remote.start_or_refresh(
                     host=host, room_id=room_id, actor=sess["u"], host_ip=host_ip, view_only=view_only, protocol=protocol,
                 )
@@ -1059,6 +1144,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     "view_only": rsess.view_only,
                     "ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/ws?ticket={rsess.ticket_id}",
                     "rdp_ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/rdp-ws?ticket={rsess.ticket_id}" if rsess.protocol == "rdp" else "",
+                    "mirror_ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/mirror-ws?ticket={rsess.ticket_id}" if rsess.protocol == "mirror" else "",
                     "display_scale": float(host_entry.get("display_scale") or 1.0),
                     "novnc_available": novnc_ok,
                     "rdp_available": rdp_ok and guac_js_ok,

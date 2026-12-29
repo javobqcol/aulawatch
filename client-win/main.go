@@ -30,6 +30,7 @@ type AgentState struct {
 	prevMode        string
 	examSig         string
 	remoteTicketID  string
+	mirror          MirrorManager
 }
 
 func msgTitle(lang, key string) string {
@@ -113,13 +114,19 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 		}
 		st.prevMode = mode
 
-		// Report active RDP ticket readiness back to labwatch-server for guacd
+		// Live in-session mirror + SendInput relay (never kicks the student off Windows 10/11).
+		// Keep legacy win-rdp only if the server explicitly sends protocol == "rdp".
 		if pol.Remote != nil && pol.Remote.Active && pol.Remote.TicketID != "" {
-			if st.remoteTicketID != pol.Remote.TicketID {
+			if strings.EqualFold(pol.Remote.Protocol, "mirror") {
+				st.mirror.Sync(cfg, true, pol.Remote.TicketID, pol.Remote.ViewOnly)
+				st.remoteTicketID = pol.Remote.TicketID
+			} else if st.remoteTicketID != pol.Remote.TicketID {
+				st.mirror.Sync(cfg, false, "", false)
 				SyncRemoteRDP(true, pol.Remote.Username, pol.Remote.Password)
 				st.remoteTicketID = pol.Remote.TicketID
 			}
 		} else if st.remoteTicketID != "" {
+			st.mirror.Sync(cfg, false, "", false)
 			SyncRemoteRDP(false, "", "")
 			st.remoteTicketID = ""
 		}
@@ -132,7 +139,7 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 				Mode:          mode,
 				AgentVersion:  AgentVersion,
 				DisplayScale:  1.0,
-				RemoteBackend: "win-rdp",
+				RemoteBackend: "win-mirror",
 				AckPoweroff:   true,
 			})
 			_ = PowerOffHost()
@@ -170,7 +177,7 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 		Mode:           mode,
 		AgentVersion:   AgentVersion,
 		DisplayScale:   1.0,
-		RemoteBackend:  "win-rdp",
+		RemoteBackend:  "win-mirror",
 		RemoteTicketID: st.remoteTicketID,
 	})
 

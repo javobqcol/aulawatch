@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-28
-- **Active milestone:** **v2.3.0 Released (`main` `c0cf17e`) + `dev` (`bc04770`)** — Native Go Windows 10/11 agent (`client-win/`, pure stdlib, `6.9M` static `.exe`, zero external Go deps) **verified live on Spanish Windows 10 (`V2-WIN10`, joined to `ad.qlman.internal`)**: heartbeat + IP + active user, live JPEG (`CreateDIBSection` + `GdiFlush`), Message, Open URL (auto-`https://`), Poweroff, Attention fullscreen overlay, Exam Mode (`HKLM`+`HKCU` Chrome/Edge policies + `taskkill /F` + clean revert), and RDP via `guacd` (locale-independent firewall rule + `S-1-5-32-555` SID + `TermService`). **4/4 Go tests + 31/31 Python tests passing**.
-- **Next agreed milestone (PRIORITY #1):** **Windows live session control (without kicking the student off):** Native Windows 10/11 RDP is single-session, so logging in as `labwatch` disconnects `601-01` — useless for classroom help. Replace/supplement `win-rdp` with a **live in-session mirror + `SendInput` relay** inside `labwatch-agent-win.exe` over WSS `:8443` (same pattern as AnyDesk/RustDesk/Veyon). Also fix Guacamole `dispEl` scaling (`maxWidth`/`maxHeight` + `ResizeObserver`) in `server/portal/app.js`. Then split elevated `SYSTEM` service vs. session agent if needed for locked-down student accounts (`HKLM`/`USBSTOR`), and promote `dev → main`.
+- **Last updated:** 2026-12-29
+- **Active milestone:** **v2.3.0 (`main` `c0cf17e`) + `dev` live in-session Windows mirror (`win-mirror`)** — Pure-stdlib bidirectional WSS `:8443` relay (`server/app/mirror_relay.py`, `client-win/mirror_ws.go`, `client-win/input_windows.go` via Win32 `SendInput` + `KEYEVENTF_UNICODE`), `<canvas>` mirror viewer in `server/portal/app.js` (never kicks the student off Windows 10/11!), plus Guacamole `dispEl` scaling fix (`ResizeObserver`). **5/5 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`). Deployed to `v2-dc01` (`labwatch-server` active).
+- **Next agreed milestone:** Live test `win-mirror` + `SendInput` on `V2-WIN10` (student `601-01` stays logged in!), then evaluate split `SYSTEM` service vs. session agent and promote `dev → main`.
 
 ---
 
