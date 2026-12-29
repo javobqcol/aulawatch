@@ -27,6 +27,9 @@ type AgentState struct {
 	lastBroadcastID string
 	warnedLogoutID  string
 	doneLogoutID    string
+	prevMode        string
+	examSig         string
+	remoteTicketID  string
 }
 
 func msgTitle(lang, key string) string {
@@ -44,9 +47,19 @@ func msgTitle(lang, key string) string {
 		return "Session Closing Soon"
 	case "attention":
 		if es {
-			return "Modo Atención"
+			return "LABWATCH · ATENCIÓN"
 		}
-		return "Attention Mode"
+		return "LABWATCH · ATTENTION"
+	case "exam_title":
+		if es {
+			return "Modo Examen"
+		}
+		return "Exam Mode"
+	case "exam_body":
+		if es {
+			return "Cerrando navegadores abiertos para aplicar las restricciones de examen."
+		}
+		return "Closing open browsers to apply exam restrictions."
 	}
 	return "LabWatch"
 }
@@ -72,6 +85,44 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 			mode = m
 		}
 		focus = pol.Focus
+
+		// Attention fullscreen topmost overlay (updates message live, tears down on exit)
+		attMsg := strings.TrimSpace(pol.Message)
+		if attMsg == "" {
+			if strings.HasPrefix(strings.ToLower(cfg.Lang), "es") {
+				attMsg = "Por favor presta atención al frente del salón."
+			} else {
+				attMsg = "Please look at the front of the classroom."
+			}
+		}
+		SyncAttentionOverlay(mode == "attention", msgTitle(cfg.Lang, "attention"), attMsg)
+
+		// Exam Mode browser policies + USB lock + one-time browser close on -> exam
+		allowSig := strings.Join(pol.ExamAllowlist, "|")
+		if mode == "exam" {
+			if st.prevMode != "exam" || st.examSig != allowSig {
+				ApplyExamPolicies(true, pol.ExamAllowlist)
+				st.examSig = allowSig
+			}
+			if st.prevMode != "exam" {
+				CloseBrowsersForExam(msgTitle(cfg.Lang, "exam_title"), msgTitle(cfg.Lang, "exam_body"))
+			}
+		} else if st.prevMode == "exam" || st.examSig != "" {
+			ApplyExamPolicies(false, nil)
+			st.examSig = ""
+		}
+		st.prevMode = mode
+
+		// Report active RDP ticket readiness back to labwatch-server for guacd
+		if pol.Remote != nil && pol.Remote.Active && pol.Remote.TicketID != "" {
+			if st.remoteTicketID != pol.Remote.TicketID {
+				SyncRemoteRDP(true, pol.Remote.Username, pol.Remote.Password)
+				st.remoteTicketID = pol.Remote.TicketID
+			}
+		} else if st.remoteTicketID != "" {
+			SyncRemoteRDP(false, "", "")
+			st.remoteTicketID = ""
+		}
 
 		if pol.Poweroff {
 			_ = api.SendHeartbeat(HeartbeatPayload{
@@ -113,13 +164,14 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 	}
 
 	_ = api.SendHeartbeat(HeartbeatPayload{
-		Host:          cfg.Hostname,
-		ActiveUser:    user,
-		SessionState:  sessionState,
-		Mode:          mode,
-		AgentVersion:  AgentVersion,
-		DisplayScale:  1.0,
-		RemoteBackend: "win-rdp",
+		Host:           cfg.Hostname,
+		ActiveUser:     user,
+		SessionState:   sessionState,
+		Mode:           mode,
+		AgentVersion:   AgentVersion,
+		DisplayScale:   1.0,
+		RemoteBackend:  "win-rdp",
+		RemoteTicketID: st.remoteTicketID,
 	})
 
 	if user == "" {

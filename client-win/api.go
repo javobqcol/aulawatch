@@ -28,6 +28,16 @@ type LogoutDirective struct {
 	Execute      bool   `json:"execute"`
 }
 
+type RemoteDirective struct {
+	Active   bool   `json:"active"`
+	Protocol string `json:"protocol"`
+	TicketID string `json:"ticket_id"`
+	Port     int    `json:"port"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	ViewOnly bool   `json:"view_only"`
+}
+
 type PolicyResponse struct {
 	OK            bool                `json:"ok"`
 	Host          string              `json:"host"`
@@ -39,6 +49,7 @@ type PolicyResponse struct {
 	Message       string              `json:"message"`
 	Poweroff      bool                `json:"poweroff"`
 	Focus         bool                `json:"focus"`
+	Remote        *RemoteDirective    `json:"remote,omitempty"`
 	Broadcast     *BroadcastDirective `json:"broadcast,omitempty"`
 	Logout        *LogoutDirective    `json:"logout,omitempty"`
 }
