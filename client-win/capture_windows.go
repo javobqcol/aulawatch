@@ -16,10 +16,10 @@ var (
 	procReleaseDC        = user32.NewProc("ReleaseDC")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
 	procCreateCompatDC   = gdi32.NewProc("CreateCompatibleDC")
-	procCreateCompatBmp  = gdi32.NewProc("CreateCompatibleBitmap")
+	procCreateDIBSection = gdi32.NewProc("CreateDIBSection")
+	procGdiFlush         = gdi32.NewProc("GdiFlush")
 	procSelectObject     = gdi32.NewProc("SelectObject")
 	procBitBlt           = gdi32.NewProc("BitBlt")
-	procGetDIBits        = gdi32.NewProc("GetDIBits")
 	procDeleteObject     = gdi32.NewProc("DeleteObject")
 	procDeleteDC         = gdi32.NewProc("DeleteDC")
 )
@@ -73,20 +73,6 @@ func CaptureScreenJPEG(focus bool) ([]byte, error) {
 	}
 	defer procDeleteDC.Call(hdcMem)
 
-	hBmp, _, _ := procCreateCompatBmp.Call(hdcScreen, uintptr(srcW), uintptr(srcH))
-	if hBmp == 0 {
-		return nil, fmt.Errorf("CreateCompatibleBitmap failed")
-	}
-	defer procDeleteObject.Call(hBmp)
-
-	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
-	ok, _, _ := procBitBlt.Call(hdcMem, 0, 0, uintptr(srcW), uintptr(srcH), hdcScreen, 0, 0, srccopy)
-	// Microsoft GDI requirement: hBmp MUST be deselected from hdcMem before calling GetDIBits.
-	procSelectObject.Call(hdcMem, oldObj)
-	if ok == 0 {
-		return nil, fmt.Errorf("BitBlt failed")
-	}
-
 	var bi bitmapInfo
 	bi.bmiHeader.biSize = uint32(unsafe.Sizeof(bi.bmiHeader))
 	bi.bmiHeader.biWidth = int32(srcW)
@@ -94,20 +80,33 @@ func CaptureScreenJPEG(focus bool) ([]byte, error) {
 	bi.bmiHeader.biPlanes = 1
 	bi.bmiHeader.biBitCount = 32
 	bi.bmiHeader.biCompression = biRGB
+	bi.bmiHeader.biSizeImage = uint32(srcW * srcH * 4)
 
-	buf := make([]byte, srcW*srcH*4)
-	rows, _, _ := procGetDIBits.Call(
-		hdcMem,
-		hBmp,
-		0,
-		uintptr(srcH),
-		uintptr(unsafe.Pointer(&buf[0])),
+	var ppvBits unsafe.Pointer
+	hBmp, _, errDIB := procCreateDIBSection.Call(
+		hdcScreen,
 		uintptr(unsafe.Pointer(&bi)),
 		dibRGBCols,
+		uintptr(unsafe.Pointer(&ppvBits)),
+		0,
+		0,
 	)
-	if rows == 0 {
-		return nil, fmt.Errorf("GetDIBits failed")
+	if hBmp == 0 || ppvBits == nil {
+		return nil, fmt.Errorf("CreateDIBSection failed (%dx%d): %v", srcW, srcH, errDIB)
 	}
+	defer procDeleteObject.Call(hBmp)
+
+	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
+	ok, _, errBlt := procBitBlt.Call(hdcMem, 0, 0, uintptr(srcW), uintptr(srcH), hdcScreen, 0, 0, srccopy)
+	procGdiFlush.Call()
+	procSelectObject.Call(hdcMem, oldObj)
+	if ok == 0 {
+		return nil, fmt.Errorf("BitBlt failed (%dx%d): %v", srcW, srcH, errBlt)
+	}
+
+	raw := unsafe.Slice((*byte)(ppvBits), srcW*srcH*4)
+	buf := make([]byte, len(raw))
+	copy(buf, raw)
 
 	maxW, quality := 800, 68
 	if focus {

@@ -28,41 +28,50 @@ func regDeleteKey(key string) {
 	_ = runHidden("reg", "delete", key, "/f")
 }
 
-// ApplyExamPolicies enforces or cleanly reverts browser Exam Mode policies (Chrome/Edge HKCU)
+// ApplyExamPolicies enforces or cleanly reverts browser Exam Mode policies (Chrome/Edge HKLM+HKCU)
 // and USB storage blocking (HKLM USBSTOR, best-effort when elevated).
 func ApplyExamPolicies(examActive bool, allowlist []string) {
-	chromeKey := `HKCU\Software\Policies\Google\Chrome`
-	edgeKey := `HKCU\Software\Policies\Microsoft\Edge`
+	chromeKeys := []string{
+		`HKLM\SOFTWARE\Policies\Google\Chrome`,
+		`HKCU\Software\Policies\Google\Chrome`,
+	}
+	edgeKeys := []string{
+		`HKLM\SOFTWARE\Policies\Microsoft\Edge`,
+		`HKCU\Software\Policies\Microsoft\Edge`,
+	}
 	usbKey := `HKLM\SYSTEM\CurrentControlSet\Services\USBSTOR`
 
 	if !examActive {
-		regDelete(chromeKey, "IncognitoModeAvailability")
-		regDelete(chromeKey, "DeveloperToolsAvailability")
-		regDeleteKey(chromeKey + `\URLBlocklist`)
-		regDeleteKey(chromeKey + `\URLAllowlist`)
-
-		regDelete(edgeKey, "InPrivateModeAvailability")
-		regDelete(edgeKey, "DeveloperToolsAvailability")
-		regDeleteKey(edgeKey + `\URLBlocklist`)
-		regDeleteKey(edgeKey + `\URLAllowlist`)
-
+		for _, k := range chromeKeys {
+			regDelete(k, "IncognitoModeAvailability")
+			regDelete(k, "DeveloperToolsAvailability")
+			regDeleteKey(k + `\URLBlocklist`)
+			regDeleteKey(k + `\URLAllowlist`)
+		}
+		for _, k := range edgeKeys {
+			regDelete(k, "InPrivateModeAvailability")
+			regDelete(k, "DeveloperToolsAvailability")
+			regDeleteKey(k + `\URLBlocklist`)
+			regDeleteKey(k + `\URLAllowlist`)
+		}
 		regAdd(usbKey, "Start", "REG_DWORD", "3")
 		return
 	}
 
-	// Disable incognito/InPrivate & DevTools
-	regAdd(chromeKey, "IncognitoModeAvailability", "REG_DWORD", "1")
-	regAdd(chromeKey, "DeveloperToolsAvailability", "REG_DWORD", "2")
-	regAdd(edgeKey, "InPrivateModeAvailability", "REG_DWORD", "1")
-	regAdd(edgeKey, "DeveloperToolsAvailability", "REG_DWORD", "2")
-
-	// Block all URLs except allowlist
-	regDeleteKey(chromeKey + `\URLBlocklist`)
-	regDeleteKey(chromeKey + `\URLAllowlist`)
-	regDeleteKey(edgeKey + `\URLBlocklist`)
-	regDeleteKey(edgeKey + `\URLAllowlist`)
-	regAdd(chromeKey+`\URLBlocklist`, "1", "REG_SZ", "*")
-	regAdd(edgeKey+`\URLBlocklist`, "1", "REG_SZ", "*")
+	for _, k := range chromeKeys {
+		regAdd(k, "IncognitoModeAvailability", "REG_DWORD", "1")
+		regAdd(k, "DeveloperToolsAvailability", "REG_DWORD", "2")
+		regDeleteKey(k + `\URLBlocklist`)
+		regDeleteKey(k + `\URLAllowlist`)
+		regAdd(k+`\URLBlocklist`, "1", "REG_SZ", "*")
+	}
+	for _, k := range edgeKeys {
+		regAdd(k, "InPrivateModeAvailability", "REG_DWORD", "1")
+		regAdd(k, "DeveloperToolsAvailability", "REG_DWORD", "2")
+		regDeleteKey(k + `\URLBlocklist`)
+		regDeleteKey(k + `\URLAllowlist`)
+		regAdd(k+`\URLBlocklist`, "1", "REG_SZ", "*")
+	}
 
 	idx := 1
 	for _, raw := range allowlist {
@@ -70,9 +79,13 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 		if u == "" {
 			continue
 		}
-		k := fmt.Sprintf("%d", idx)
-		regAdd(chromeKey+`\URLAllowlist`, k, "REG_SZ", u)
-		regAdd(edgeKey+`\URLAllowlist`, k, "REG_SZ", u)
+		v := fmt.Sprintf("%d", idx)
+		for _, k := range chromeKeys {
+			regAdd(k+`\URLAllowlist`, v, "REG_SZ", u)
+		}
+		for _, k := range edgeKeys {
+			regAdd(k+`\URLAllowlist`, v, "REG_SZ", u)
+		}
 		idx++
 	}
 
@@ -80,12 +93,13 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 	regAdd(usbKey, "Start", "REG_DWORD", "4")
 }
 
-// CloseBrowsersForExam closes open browsers gracefully once when transitioning into exam mode.
+// CloseBrowsersForExam closes open browsers once when transitioning into exam mode.
+// Uses /F so Edge Startup Boost and background Chrome processes actually reload policies.
 func CloseBrowsersForExam(title, body string) {
 	ShowMessageBox(title, body, true)
 	go func() {
 		for _, procName := range []string{"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe"} {
-			_ = runHidden("taskkill", "/IM", procName)
+			_ = runHidden("taskkill", "/F", "/IM", procName)
 		}
 	}()
 }
