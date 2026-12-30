@@ -1,8 +1,16 @@
 # `labwatch-agent-win` (Native Go Windows 10/11 Agent)
 
-Zero-dependency, pure Go + Win32 GDI agent compiled from Linux into a single **~6.8 MB** static executable (`labwatch-agent-win.exe`).
+Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single **~6.9 MB** static executable (`labwatch-agent-win.exe`).
 
-## Build (from Arch/Linux)
+## What Works
+- **Heartbeat + active user + live JPEG capture** (DPI-aware `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `GetDeviceCaps`, bilinear downscale, SHA-256 skip-if-unchanged).
+- **Live in-session Remote Control (`win-mirror`)** over LabWatch's single unified WSS `:8443` port — **Full HD**, Win32 `SendInput` mouse/wheel/keyboard (with `KEYEVENTF_UNICODE` for Spanish accents/`ñ`), **zero inbound firewall ports**, and **never disconnects the logged-in student** on Windows 10/11 client editions. *(Legacy `win-rdp` via `guacd` remains available as fallback.)*
+- **Attention fullscreen overlay** (topmost, updates live, exits cleanly).
+- **Exam Mode** (`HKLM` + `HKCU` Chrome/Edge allowlist policies + `taskkill /F` + clean revert on exit).
+- **Instant broadcast messages** (`MessageBoxW`) and **Open URL** (`http`/`https` validated, auto-`https://`).
+- **Manual & scheduled logout warning** + clean `shutdown /l`, and **remote poweroff** (`shutdown /s /t 5 /f` with `ack_poweroff`).
+
+## 1. Build (from Linux)
 
 ```bash
 ./client-win/build.sh
@@ -10,7 +18,7 @@ Zero-dependency, pure Go + Win32 GDI agent compiled from Linux into a single **~
 
 Output: `client-win/dist/labwatch-agent-win.exe`
 
-## Install on Windows 10 / 11
+## 2. First-Time Install on Windows 10 / 11
 
 Copy `labwatch-agent-win.exe`, `install.ps1`, and (optionally) `ca.pem` into a folder on the Windows machine, then run PowerShell **as Administrator**:
 
@@ -24,12 +32,39 @@ Copy `labwatch-agent-win.exe`, `install.ps1`, and (optionally) `ca.pem` into a f
 
 *(For quick lab testing without copying `ca.pem`, pass `-InsecureSkipVerify`.)*
 
-## What works in v0.1.0-win MVP
-- Heartbeat + live JPEG screen capture (pure Win32 GDI, `800px q68` grid / `1280px q80` focus, SHA-256 skip-if-unchanged).
-- Instant broadcast messages (topmost `MessageBoxW`) and Open URL (`http`/`https` validated).
-- Manual & scheduled logout warning + clean `shutdown /l`.
-- Remote poweroff (`shutdown /s /t 5 /f` with `ack_poweroff`).
-- Reports `remote_backend: "win-rdp"` (ready for `guacd` RDP integration).
+## 3. Fast Remote Update (Optional OpenSSH Server on Windows)
+
+For lab testing or quick updates without walking to the PC, enable Windows' built-in OpenSSH Server **once** in PowerShell **as Administrator**:
+
+```powershell
+Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+Set-Service -Name sshd -StartupType Automatic; Start-Service sshd
+```
+
+Then update and restart the interactive session agent from Linux in **one command**:
+
+```bash
+./client-win/deploy-win.sh --host 10.10.0.115 --user estudiante
+```
+
+*(The script uploads `labwatch-agent-win.exe.new`, stops `LabWatchSessionAgent`, waits for the file handle to release, replaces the `.exe`, verifies SHA-256 with `certutil`, and restarts `LabWatchSessionAgent` inside the user's interactive session — never in Session 0.)*
+
+### Manual Update Fallback (over SSH)
+
+```bash
+scp client-win/dist/labwatch-agent-win.exe <user>@<IP>:C:/ProgramData/LabWatch/labwatch-agent-win.exe.new
+```
+
+```cmd
+schtasks /end /tn LabWatchSessionAgent
+taskkill /F /IM labwatch-agent-win.exe
+timeout /t 2 >nul
+move /Y C:\ProgramData\LabWatch\labwatch-agent-win.exe.new C:\ProgramData\LabWatch\labwatch-agent-win.exe
+certutil -hashfile C:\ProgramData\LabWatch\labwatch-agent-win.exe SHA256
+schtasks /run /tn LabWatchSessionAgent
+```
+
+> **Production tip for large Windows fleets:** Don't leave OpenSSH Server open on 30+ student PCs. Prefer deploying `install.ps1` via a Windows AD GPO / shared folder (`\\dc01\software`).
 
 ## Uninstall
 

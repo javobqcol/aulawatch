@@ -142,6 +142,17 @@ El servidor aplica el aislamiento en cada endpoint (`403 Forbidden` para miniatu
 python3 -m unittest discover -s tests -v
 ```
 
+## Cliente Windows 10 / 11 (`client-win/`)
+
+Un agente nativo en Go sin dependencias externas (~6.9 MB estático, `labwatch-agent-win.exe`) da soporte a equipos Windows 10/11 unidos a AD:
+
+- **Control remoto en la misma sesión viva (`win-mirror`):** transmite JPEG Full HD (DPI-aware) por WSS `:8443` con Win32 `SendInput` (incluye tildes y `ñ`), cero puertos entrantes en Windows y **no desconecta al estudiante**.
+- **Pantalla de Atención, Modo Examen, Mensaje, Abrir URL, Cierre de sesión y Apagado.**
+- **Compilar desde Linux:** `./client-win/build.sh`
+- **Actualización en 1 comando (con OpenSSH en Windows):** `./client-win/deploy-win.sh --host <IP> --user <USUARIO>`
+
+Consulta la instalación inicial, activación de OpenSSH y pasos manuales en [client-win/README.md](client-win/README.md).
+
 ## Licencia
 
 GNU General Public License v3.0 o posterior ([LICENSE](LICENSE)).
