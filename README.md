@@ -142,7 +142,9 @@ The server enforces isolation on every endpoint (`403 Forbidden` for thumbnails,
 python3 -m unittest discover -s tests -v
 ```
 
-## Windows 10 / 11 Client (`client-win/`)
+## Windows 10 / 11 Client (`client-win/` — Experimental)
+
+> **Experimental:** The native Windows agent is functional and tested on Windows 10/11 (Spanish), but still considered **experimental** (e.g. non-admin student accounts may need the planned `SYSTEM` service split for `HKLM`/USB policies, and there is no built-in auto-updater yet).
 
 A native, zero-dependency Go agent (~6.9 MB static `labwatch-agent-win.exe`) supports Windows 10/11 workstations joined to AD:
 

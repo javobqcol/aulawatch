@@ -142,7 +142,9 @@ El servidor aplica el aislamiento en cada endpoint (`403 Forbidden` para miniatu
 python3 -m unittest discover -s tests -v
 ```
 
-## Cliente Windows 10 / 11 (`client-win/`)
+## Cliente Windows 10 / 11 (`client-win/` — Experimental)
+
+> **Experimental:** El agente nativo de Windows funciona y está probado en Windows 10/11 (español), pero todavía se considera **experimental** (por ejemplo, cuentas de estudiante sin privilegios requerirán el futuro split de servicio `SYSTEM` para políticas `HKLM`/USB y aún no incluye auto-actualización).
 
 Un agente nativo en Go sin dependencias externas (~6.9 MB estático, `labwatch-agent-win.exe`) da soporte a equipos Windows 10/11 unidos a AD:
 

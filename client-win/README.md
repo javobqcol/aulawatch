@@ -1,4 +1,6 @@
-# `labwatch-agent-win` (Native Go Windows 10/11 Agent)
+# `labwatch-agent-win` (Native Go Windows 10/11 Agent — Experimental)
+
+> **Status: Experimental.** Verified on Windows 10/11 (Spanish), including live FHD `win-mirror` + `SendInput`. Known limitations: non-admin student accounts cannot modify `HKLM`/USB policies without a future `SYSTEM` service split, and updates are manual or via `deploy-win.sh` (no auto-updater yet).
 
 Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single **~6.9 MB** static executable (`labwatch-agent-win.exe`).
 
