@@ -15,22 +15,44 @@ var (
 	procGetDC            = user32.NewProc("GetDC")
 	procReleaseDC        = user32.NewProc("ReleaseDC")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
+	procSetDPIAwareCtx   = user32.NewProc("SetProcessDpiAwarenessContext")
+	procSetDPIAware      = user32.NewProc("SetProcessDPIAware")
 	procCreateCompatDC   = gdi32.NewProc("CreateCompatibleDC")
 	procCreateDIBSection = gdi32.NewProc("CreateDIBSection")
+	procGetDeviceCaps    = gdi32.NewProc("GetDeviceCaps")
 	procGdiFlush         = gdi32.NewProc("GdiFlush")
 	procSelectObject     = gdi32.NewProc("SelectObject")
 	procBitBlt           = gdi32.NewProc("BitBlt")
 	procDeleteObject     = gdi32.NewProc("DeleteObject")
 	procDeleteDC         = gdi32.NewProc("DeleteDC")
+	dpiInitOnce          bool
 )
 
 const (
-	smCxScreen = 0
-	smCyScreen = 1
-	srccopy    = 0x00CC0020
-	biRGB      = 0
-	dibRGBCols = 0
+	smCxScreen      = 0
+	smCyScreen      = 1
+	desktopHorzRes  = 118
+	desktopVertRes  = 117
+	srccopy         = 0x00CC0020
+	biRGB           = 0
+	dibRGBCols      = 0
+	dpiAwarePerMon2 = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 )
+
+func ensureDPIAware() {
+	if dpiInitOnce {
+		return
+	}
+	dpiInitOnce = true
+	if procSetDPIAwareCtx.Find() == nil {
+		if ok, _, _ := procSetDPIAwareCtx.Call(dpiAwarePerMon2); ok != 0 {
+			return
+		}
+	}
+	if procSetDPIAware.Find() == nil {
+		procSetDPIAware.Call()
+	}
+}
 
 type bitmapInfoHeader struct {
 	biSize          uint32
@@ -54,18 +76,25 @@ type bitmapInfo struct {
 // CaptureScreenJPEG captures the primary Windows desktop via pure Win32 GDI
 // and returns a compact JPEG (800px q68 grid / 1280px q80 focus).
 func CaptureScreenJPEG(focus bool) ([]byte, error) {
-	w, _, _ := procGetSystemMetrics.Call(smCxScreen)
-	h, _, _ := procGetSystemMetrics.Call(smCyScreen)
-	srcW, srcH := int(w), int(h)
-	if srcW <= 0 || srcH <= 0 {
-		return nil, fmt.Errorf("invalid screen size: %dx%d", srcW, srcH)
-	}
+	ensureDPIAware()
 
 	hdcScreen, _, _ := procGetDC.Call(0)
 	if hdcScreen == 0 {
 		return nil, fmt.Errorf("GetDC failed")
 	}
 	defer procReleaseDC.Call(0, hdcScreen)
+
+	// Prefer physical desktop resolution so scaled Windows displays (125%/150%) capture 1:1.
+	w, _, _ := procGetDeviceCaps.Call(hdcScreen, desktopHorzRes)
+	h, _, _ := procGetDeviceCaps.Call(hdcScreen, desktopVertRes)
+	if int(w) <= 0 || int(h) <= 0 {
+		w, _, _ = procGetSystemMetrics.Call(smCxScreen)
+		h, _, _ = procGetSystemMetrics.Call(smCyScreen)
+	}
+	srcW, srcH := int(w), int(h)
+	if srcW <= 0 || srcH <= 0 {
+		return nil, fmt.Errorf("invalid screen size: %dx%d", srcW, srcH)
+	}
 
 	hdcMem, _, _ := procCreateCompatDC.Call(hdcScreen)
 	if hdcMem == 0 {
@@ -110,7 +139,7 @@ func CaptureScreenJPEG(focus bool) ([]byte, error) {
 
 	maxW, quality := 800, 68
 	if focus {
-		maxW, quality = 1280, 80
+		maxW, quality = 1920, 90
 	}
 	img := bgraToResizedRGBA(buf, srcW, srcH, maxW)
 	return encodeJPEG(img, quality)

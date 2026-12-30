@@ -272,10 +272,10 @@ func (m *MirrorManager) runLoop(cfg Config, ticketID string, viewOnly bool, stop
 		}
 	}()
 
-	// Writer loop: capture desktop JPEG frames (~8 FPS) and skip unchanged frames
-	ticker := time.NewTicker(125 * time.Millisecond)
-	defer ticker.Stop()
+	// Writer loop: capture desktop JPEG frames sequentially (never pile up ticks)
 	lastSHA := ""
+	timer := time.NewTimer(10 * time.Millisecond)
+	defer timer.Stop()
 	for {
 		select {
 		case <-stopCh:
@@ -285,24 +285,29 @@ func (m *MirrorManager) runLoop(cfg Config, ticketID string, viewOnly bool, stop
 			return
 		case <-doneCh:
 			return
-		case <-ticker.C:
+		case <-timer.C:
+			t0 := time.Now()
 			jpg, cerr := CaptureScreenJPEG(true)
-			if cerr != nil || len(jpg) == 0 {
-				continue
+			if cerr == nil && len(jpg) > 0 {
+				sum := sha256.Sum256(jpg)
+				digest := hex.EncodeToString(sum[:])
+				if digest != lastSHA {
+					wmu.Lock()
+					_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+					werr := writeMaskedWSFrame(conn, 0x2, jpg)
+					wmu.Unlock()
+					if werr != nil {
+						return
+					}
+					lastSHA = digest
+				}
 			}
-			sum := sha256.Sum256(jpg)
-			digest := hex.EncodeToString(sum[:])
-			if digest == lastSHA {
-				continue
+			// Pace next frame ~120ms after start (minimum 50ms gap) to keep CPU light.
+			wait := 120*time.Millisecond - time.Since(t0)
+			if wait < 50*time.Millisecond {
+				wait = 50 * time.Millisecond
 			}
-			wmu.Lock()
-			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			werr := writeMaskedWSFrame(conn, 0x2, jpg)
-			wmu.Unlock()
-			if werr != nil {
-				return
-			}
-			lastSHA = digest
+			timer.Reset(wait)
 		}
 	}
 }

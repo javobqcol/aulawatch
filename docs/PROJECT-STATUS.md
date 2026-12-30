@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-29
-- **Active milestone:** **v2.3.0 (`main` `c0cf17e`) + `dev` live in-session Windows mirror (`win-mirror`)** — Pure-stdlib bidirectional WSS `:8443` relay (`server/app/mirror_relay.py`, `client-win/mirror_ws.go`, `client-win/input_windows.go` via Win32 `SendInput` + `KEYEVENTF_UNICODE`), `<canvas>` mirror viewer in `server/portal/app.js` (never kicks the student off Windows 10/11!), plus Guacamole `dispEl` scaling fix (`ResizeObserver`). **5/5 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`). Deployed to `v2-dc01` (`labwatch-server` active).
-- **Next agreed milestone:** Live test `win-mirror` + `SendInput` on `V2-WIN10` (student `601-01` stays logged in!), then evaluate split `SYSTEM` service vs. session agent and promote `dev → main`.
+- **Last updated:** 2026-12-30
+- **Active milestone:** **v2.3.0 (`main` `c0cf17e`) + `dev` `win-mirror` VERIFIED LIVE on Spanish Windows 10 (`V2-WIN10`)** — Pure-stdlib bidirectional WSS `:8443` live mirror + Win32 `SendInput` relay (`KEYEVENTF_UNICODE` for accents/`ñ`), **zero freezes** (`_LockedWS` thread-safe `select.select` + `pending()` fix for OpenSSL `SSLSocket`), **crisp FHD capture** (`SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `GetDeviceCaps` + bilinear downscale + JPEG q`90`), and Guacamole `dispEl` scaling fix (`ResizeObserver`). **5/5 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`).
+- **Next agreed milestone:** Promote `labwatch` `dev → main` (`v2.4.0`) and evaluate split `SYSTEM` service vs. session agent for locked-down student accounts (`HKLM`/`USBSTOR`).
 
 ---
 
