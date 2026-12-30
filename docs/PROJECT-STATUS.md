@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-26
-- **Active milestone:** **v2.3.0 Released (`main` + `dev`)** — Ships universal `guacd:1.6.0` RDP backend (`install-guacd.sh`, pure-stdlib `server/app/guac_proxy.py` with NLA + 32 bpp + internal ping, self-hosted `guacamole-common.min.js` v1.6.0, `/api/v1/rooms/<room>/remote/<host>/rdp-ws`), race-free `remote_ticket_id` readiness handshake (verified live on Ubuntu 26.04 GNOME 50.2 `V2-UBUNTU`), GNOME-only `install-agent.sh` skipping KDE packages, and intact `noVNC` for KDE / Fedora GNOME VNC. **28/28 unit/integration tests passing**.
-- **Next agreed milestone:** Real-school Demo Mode testing (and `CropTarget` region capture evaluation).
+- **Last updated:** 2026-12-30
+- **Active milestone:** **v2.3.0 (`main` `c0cf17e`) + `dev` `win-mirror` VERIFIED LIVE on Spanish Windows 10 (`V2-WIN10`)** — Pure-stdlib bidirectional WSS `:8443` live mirror + Win32 `SendInput` relay (`KEYEVENTF_UNICODE` for accents/`ñ`), **zero freezes** (`_LockedWS` thread-safe `select.select` + `pending()` fix for OpenSSL `SSLSocket`), **crisp FHD capture** (`SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `GetDeviceCaps` + bilinear downscale + JPEG q`90`), and Guacamole `dispEl` scaling fix (`ResizeObserver`). **5/5 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`).
+- **Next agreed milestone:** Promote `labwatch` `dev → main` (`v2.4.0`) and evaluate split `SYSTEM` service vs. session agent for locked-down student accounts (`HKLM`/`USBSTOR`).
 
 ---
 

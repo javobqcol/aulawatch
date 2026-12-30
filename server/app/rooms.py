@@ -44,6 +44,23 @@ def _normalize_url_list(raw: Any) -> list[str]:
     return out
 
 
+def _normalize_logout_times(raw: Any) -> list[str]:
+    """Validate and sort HH:MM schedule entries (accepts list or comma/newline string)."""
+    if isinstance(raw, list):
+        items = [str(x).strip() for x in raw]
+    else:
+        items = re.split(r"[\r\n,;\s]+", str(raw or ""))
+    out: set[str] = set()
+    for tok in items:
+        m = re.match(r"^(\d{1,2}):(\d{2})$", tok.strip())
+        if not m:
+            continue
+        hh, mm = int(m.group(1)), int(m.group(2))
+        if 0 <= hh <= 23 and 0 <= mm <= 59:
+            out.add(f"{hh:02d}:{mm:02d}")
+    return sorted(out)
+
+
 DEFAULT_ROOM: dict[str, Any] = {
     "id": "default",
     "name": "All Workstations",
@@ -51,6 +68,9 @@ DEFAULT_ROOM: dict[str, Any] = {
     "match_value": "",
     "allowed_groups": [],
     "wol_broadcast": "",
+    "logout_times": [],
+    "logout_warn_sec": 60,
+    "logout_schedule_enabled": False,
 }
 
 
@@ -100,6 +120,11 @@ class RoomManager:
             groups = [str(g).strip().lower() for g in groups_raw if str(g).strip()]
         else:
             groups = []
+        try:
+            warn_sec = int(spec.get("logout_warn_sec", 60))
+        except (TypeError, ValueError):
+            warn_sec = 60
+        warn_sec = max(10, min(600, warn_sec))
         return {
             "id": rid,
             "name": str(spec.get("name") or rid).strip()[:80],
@@ -107,6 +132,9 @@ class RoomManager:
             "match_value": mval,
             "allowed_groups": list(dict.fromkeys(groups)),
             "wol_broadcast": str(spec.get("wol_broadcast") or "").strip(),
+            "logout_times": _normalize_logout_times(spec.get("logout_times")),
+            "logout_warn_sec": warn_sec,
+            "logout_schedule_enabled": bool(spec.get("logout_schedule_enabled", False)),
         }
 
     def _default_room_state(self) -> dict[str, Any]:
@@ -177,6 +205,16 @@ class RoomManager:
             self._get_room_state_unlocked(clean["id"])
             self._save_state_unlocked()
         return clean
+
+    def set_logout_schedule_enabled(self, room_id: str, enabled: bool) -> dict[str, Any] | None:
+        """Toggle a room's scheduled auto-logout on/off without erasing its logout_times."""
+        with self._lock:
+            for r in self._rooms:
+                if r["id"] == room_id:
+                    r["logout_schedule_enabled"] = bool(enabled)
+                    self._save_rooms_unlocked()
+                    return dict(r)
+        return None
 
     def delete_room(self, room_id: str) -> bool:
         with self._lock:

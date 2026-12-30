@@ -136,6 +136,7 @@ class ScreenStore:
         )
         return {
             "online": online,
+            "ip": str(hb.get("ip") or ""),
             "active_user": active_user,
             "session_state": eff_state,
             "reported_mode": str(hb.get("mode") or "normal"),

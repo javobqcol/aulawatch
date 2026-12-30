@@ -499,6 +499,76 @@ class TestLabwatchClientHooks(unittest.TestCase):
         self.assertTrue(any("rdp clear-credentials" in s for s in flat_stop))
         self.assertTrue(any("stop gnome-remote-desktop.service" in s for s in flat_stop))
 
+    def test_logout_directive_warn_once_and_execute_once(self) -> None:
+        from agent.session_agent import handle_logout_directive
+
+        rt = Path(self.tmp.name) / "rt-logout"
+        rt.mkdir()
+        (rt / "labwatch-logout.json").write_text(json.dumps({
+            "id": "lo-1",
+            "warn_sec": 60,
+            "remaining_sec": 55,
+            "execute": False,
+        }), encoding="utf-8")
+
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, **_kwargs):
+            calls.append(list(cmd))
+            return mock.MagicMock(returncode=0)
+
+        with mock.patch("agent.session_agent.shutil.which", side_effect=lambda b: f"/usr/bin/{b}" if b in ("notify-send", "loginctl") else None), \
+             mock.patch("agent.session_agent.subprocess.run", side_effect=fake_run), \
+             mock.patch.dict("os.environ", {"XDG_SESSION_ID": "42", "XDG_CURRENT_DESKTOP": ""}):
+            self.assertEqual(handle_logout_directive(rt), "warned")
+            # Second tick with same id does not spam notify-send
+            self.assertEqual(handle_logout_directive(rt), "")
+            self.assertEqual(len(calls), 1)
+            self.assertIn("notify-send", calls[0][0])
+
+            # Countdown finishes -> executes loginctl terminate-session once when no DE helper
+            (rt / "labwatch-logout.json").write_text(json.dumps({
+                "id": "lo-1",
+                "warn_sec": 60,
+                "remaining_sec": 0,
+                "execute": True,
+            }), encoding="utf-8")
+            self.assertEqual(handle_logout_directive(rt), "executed")
+            self.assertEqual(handle_logout_directive(rt), "")
+            self.assertEqual(calls[1], ["/usr/bin/loginctl", "terminate-session", "42"])
+
+        # KDE Plasma prefers graceful qdbus6 org.kde.Shutdown /Shutdown logout over loginctl
+        calls.clear()
+        (rt / "labwatch-logout.json").write_text(json.dumps({
+            "id": "lo-kde",
+            "warn_sec": 60,
+            "remaining_sec": 0,
+            "execute": True,
+        }), encoding="utf-8")
+        with mock.patch("agent.session_agent.shutil.which", side_effect=lambda b: f"/usr/bin/{b}" if b in ("qdbus6", "loginctl") else None), \
+             mock.patch("agent.session_agent.subprocess.run", side_effect=fake_run), \
+             mock.patch.dict("os.environ", {"XDG_CURRENT_DESKTOP": "KDE", "XDG_SESSION_ID": "42"}):
+            self.assertEqual(handle_logout_directive(rt), "executed")
+            self.assertEqual(calls, [["/usr/bin/qdbus6", "org.kde.Shutdown", "/Shutdown", "logout"]])
+
+    def test_detect_active_session_ignores_gdm_greeter_closing_and_tty(self) -> None:
+        from agent.heartbeat import detect_active_session
+
+        def fake_check_output(cmd, **_kwargs):
+            if "list-sessions" in cmd:
+                return "1 60578 gdm-greeter seat0 tty1\n2 10001 student seat0 tty2\n3 10002 olduser seat0\n"
+            sid = cmd[2]
+            if sid == "1":
+                return "Name=gdm-greeter\nUser=60578\nActive=yes\nState=active\nClass=greeter\nType=wayland\n"
+            if sid == "2":
+                return "Name=student\nUser=10001\nActive=yes\nState=closing\nClass=user\nType=wayland\n"
+            if sid == "3":
+                return "Name=olduser\nUser=10002\nActive=yes\nState=active\nClass=user\nType=tty\n"
+            return ""
+
+        with mock.patch("agent.heartbeat.subprocess.check_output", side_effect=fake_check_output):
+            self.assertEqual(detect_active_session(), ("", 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -225,6 +225,154 @@
 
     const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
 
+    if (info.protocol === "mirror") {
+      const wsUrl = `${wsProto}//${window.location.host}${info.mirror_ws_path}`;
+      const canvas = document.createElement("canvas");
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.objectFit = "contain";
+      canvas.style.display = "block";
+      canvas.style.outline = "none";
+      canvas.tabIndex = 0;
+      stage.appendChild(canvas);
+      const ctx2d = canvas.getContext("2d");
+
+      const ws = new WebSocket(wsUrl);
+      ws.binaryType = "blob";
+
+      const sendEv = (ev) => {
+        if (viewOnly || ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify(ev));
+      };
+
+      const normPos = (ev) => {
+        const r = canvas.getBoundingClientRect();
+        if (!r.width || !r.height) return { x: 0, y: 0 };
+        // Compute actual rendered image box inside canvas (object-fit: contain)
+        const cw = canvas.width || r.width;
+        const ch = canvas.height || r.height;
+        const scale = Math.min(r.width / cw, r.height / ch);
+        const rw = cw * scale;
+        const rh = ch * scale;
+        const ox = (r.width - rw) / 2;
+        const oy = (r.height - rh) / 2;
+        const x = Math.max(0, Math.min(1, (ev.clientX - r.left - ox) / rw));
+        const y = Math.max(0, Math.min(1, (ev.clientY - r.top - oy) / rh));
+        return { x, y };
+      };
+
+      let lastMove = 0;
+      canvas.addEventListener("pointermove", (ev) => {
+        const now = performance.now();
+        if (now - lastMove < 33) return;
+        lastMove = now;
+        const p = normPos(ev);
+        sendEv({ t: "move", x: p.x, y: p.y });
+      });
+      canvas.addEventListener("pointerdown", (ev) => {
+        canvas.focus();
+        ev.preventDefault();
+        const p = normPos(ev);
+        sendEv({ t: "down", b: ev.button, x: p.x, y: p.y });
+      });
+      canvas.addEventListener("pointerup", (ev) => {
+        ev.preventDefault();
+        const p = normPos(ev);
+        sendEv({ t: "up", b: ev.button, x: p.x, y: p.y });
+      });
+      canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+      canvas.addEventListener("wheel", (ev) => {
+        ev.preventDefault();
+        sendEv({ t: "wheel", d: ev.deltaY < 0 ? 120 : -120 });
+      }, { passive: false });
+
+      const jsKeyToVK = (ev) => {
+        const map = {
+          Backspace: 0x08, Tab: 0x09, Enter: 0x0D, Shift: 0x10, Control: 0x11,
+          Alt: 0x12, Escape: 0x1B, " ": 0x20, PageUp: 0x21, PageDown: 0x22,
+          End: 0x23, Home: 0x24, ArrowLeft: 0x25, ArrowUp: 0x26, ArrowRight: 0x27,
+          ArrowDown: 0x28, Insert: 0x2D, Delete: 0x2E, Meta: 0x5B,
+          F1: 0x70, F2: 0x71, F3: 0x72, F4: 0x73, F5: 0x74, F6: 0x75,
+          F7: 0x76, F8: 0x77, F9: 0x78, F10: 0x79, F11: 0x7A, F12: 0x7B,
+        };
+        if (map[ev.key]) return { vk: map[ev.key] };
+        if (ev.key && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) return { k: ev.key };
+        return { vk: ev.keyCode || 0 };
+      };
+      const onKey = (down) => (ev) => {
+        if (viewOnly || document.activeElement !== canvas) return;
+        ev.preventDefault();
+        const mapped = jsKeyToVK(ev);
+        sendEv({ t: "key", down, ...mapped });
+      };
+      const onKeyDown = onKey(true);
+      const onKeyUp = onKey(false);
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+
+      btnMode.addEventListener("click", () => {
+        viewOnly = !viewOnly;
+        updateModeUI();
+      });
+
+      ws.addEventListener("open", () => {
+        btnMode.removeAttribute("disabled");
+        updateModeUI();
+        canvas.focus();
+      });
+      let busyFrame = false;
+      ws.addEventListener("message", async (ev) => {
+        if (!(ev.data instanceof Blob) || busyFrame) return;
+        busyFrame = true;
+        try {
+          const bmp = await createImageBitmap(ev.data);
+          if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
+            canvas.width = bmp.width;
+            canvas.height = bmp.height;
+          }
+          ctx2d.drawImage(bmp, 0, 0);
+          bmp.close();
+        } catch (_) {
+        } finally {
+          busyFrame = false;
+        }
+      });
+      ws.addEventListener("close", () => {
+        btnMode.setAttribute("disabled", "true");
+        if (REMOTE_STATE && REMOTE_STATE.ws === ws) {
+          statusBadge.className = "badge";
+          statusBadge.textContent = t("remote_disconnected");
+        }
+      });
+      ws.addEventListener("error", () => {
+        btnMode.setAttribute("disabled", "true");
+        if (REMOTE_STATE && REMOTE_STATE.ws === ws) {
+          statusBadge.className = "badge err";
+          statusBadge.textContent = t("remote_disconnected");
+        }
+      });
+
+      const keepTimer = setInterval(() => {
+        api(`/api/v1/rooms/${encodeURIComponent(room.id)}/remote/start`, {
+          method: "POST",
+          body: JSON.stringify({ host: h.host, view_only: viewOnly, protocol: "mirror" }),
+        }).catch(() => {});
+      }, 25000);
+
+      REMOTE_STATE = {
+        roomId: room.id,
+        host: h.host,
+        ws,
+        keepTimer,
+        cleanup: () => {
+          window.removeEventListener("keydown", onKeyDown);
+          window.removeEventListener("keyup", onKeyUp);
+          try { ws.close(); } catch (_) {}
+        },
+      };
+      return;
+    }
+
     if (info.protocol === "rdp") {
       if (!info.rdp_available) {
         statusBadge.className = "badge err";
@@ -246,8 +394,6 @@
       const guac = new Guacamole.Client(tunnel);
       const display = guac.getDisplay();
       const dispEl = display.getElement();
-      dispEl.style.maxWidth = "100%";
-      dispEl.style.maxHeight = "100%";
       dispEl.style.cursor = "none";
       stage.appendChild(dispEl);
 
@@ -261,6 +407,8 @@
       display.onresize = fitDisplay;
       window.addEventListener("resize", fitDisplay);
       stage.addEventListener("fullscreenchange", fitDisplay);
+      const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fitDisplay) : null;
+      if (ro) ro.observe(stage);
 
       const mouse = new Guacamole.Mouse(dispEl);
       const handleMouse = (state) => {
@@ -317,6 +465,7 @@
         keepTimer,
         cleanup: () => {
           window.removeEventListener("resize", fitDisplay);
+          if (ro) ro.disconnect();
           keyboard.reset();
           keyboard.onkeydown = keyboard.onkeyup = null;
           mouse.onmousedown = mouse.onmouseup = mouse.onmousemove = null;
@@ -482,6 +631,30 @@
     const mb = $("room_mode_badge");
     mb.textContent = modeLabel(room.mode);
     mb.className = `badge ${room.mode === "normal" ? "ok" : (room.mode === "exam" ? "warn" : "err")}`;
+
+    // Auto-logout countdown banner & quick schedule toggle
+    const loBanner = $("logout_banner");
+    if (loBanner) {
+      const lp = room.logout_pending;
+      if (lp && lp.id) {
+        const srcTxt = lp.source === "schedule" ? t("logout_src_schedule") : t("logout_src_manual");
+        $("logout_banner_text").textContent = t("logout_banner_tpl", { sec: lp.remaining_sec, src: srcTxt });
+        loBanner.classList.remove("is-hidden");
+      } else {
+        loBanner.classList.add("is-hidden");
+      }
+    }
+    const schedBtn = $("btn_logout_sched_toggle");
+    if (schedBtn) {
+      const hasTimes = Array.isArray(room.logout_times) && room.logout_times.length > 0;
+      schedBtn.classList.toggle("is-hidden", !hasTimes);
+      if (hasTimes) {
+        const on = Boolean(room.logout_schedule_enabled);
+        schedBtn.textContent = on ? t("logout_sched_on") : t("logout_sched_off");
+        schedBtn.className = `btn sm ${on ? "accent" : ""}`.trim();
+        schedBtn.title = room.logout_times.join(", ");
+      }
+    }
 
     const grid = $("hosts_grid");
     if (!hosts.length) {
@@ -675,6 +848,33 @@
       grid.appendChild(card);
     });
     updateBatchBar();
+  }
+
+  function openLogoutModal(room, hostsList, label) {
+    const inpPw = el("input", { type: "password", placeholder: "••••••••" });
+    openModal(t("modal_logout_title", { target: label }), [
+      el("p", { class: "muted", text: t("modal_logout_hint") }),
+      el("label", {}, [t("fld_password"), inpPw]),
+    ], [
+      { label: t("btn_cancel"), onClick: closeModal },
+      {
+        label: t("btn_confirm"), cls: "danger",
+        onClick: async () => {
+          try {
+            const res = await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout`, {
+              method: "POST",
+              body: JSON.stringify({ hosts: hostsList, warn_sec: Number(room.logout_warn_sec || 60), password: inpPw.value }),
+            });
+            closeModal();
+            showToast(t("msg_logout_scheduled", { sec: res.logout?.warn_sec || 60 }));
+            await refreshRooms();
+          } catch (err) {
+            showToast(err.message === "password_verification_failed" ? t("err_bad_password") : err.message, true);
+          }
+        },
+      },
+    ]);
+    inpPw.focus();
   }
 
   function openPoweroffModal(room, hostsList, label) {
@@ -891,6 +1091,9 @@
       placeholder: t("ph_group_picker"),
     });
     const inBcast = el("input", { type: "text", placeholder: "255.255.255.255" });
+    const inLoTimes = el("input", { type: "text", placeholder: "09:55, 11:55, 16:55" });
+    const inLoWarn = el("input", { type: "number", min: "10", max: "600", value: "60" });
+    const chkLoSched = el("input", { type: "checkbox" });
 
     const listEl = el("div", { class: "stack" });
     const renderList = () => {
@@ -911,6 +1114,9 @@
                 inVal.value = r.match_value || "";
                 grpPicker.setValues(r.allowed_groups || []);
                 inBcast.value = r.wol_broadcast || "";
+                inLoTimes.value = (r.logout_times || []).join(", ");
+                inLoWarn.value = String(r.logout_warn_sec || 60);
+                chkLoSched.checked = Boolean(r.logout_schedule_enabled);
                 inName.focus();
               },
             }),
@@ -937,6 +1143,9 @@
       el("label", {}, [t("fld_match_value"), inVal]),
       el("label", {}, [t("fld_allowed_groups"), grpPicker.el]),
       el("label", {}, [t("fld_wol_bcast"), inBcast]),
+      el("label", {}, [t("fld_logout_times"), inLoTimes]),
+      el("label", {}, [t("fld_logout_warn"), inLoWarn]),
+      el("label", { class: "chk" }, [chkLoSched, " ", t("fld_logout_sched_enabled")]),
     ], [
       { label: t("btn_cancel"), onClick: closeModal },
       {
@@ -949,6 +1158,9 @@
               match_value: inVal.value.trim(),
               allowed_groups: grpPicker.getValues(),
               wol_broadcast: inBcast.value.trim(),
+              logout_times: inLoTimes.value.trim(),
+              logout_warn_sec: Number(inLoWarn.value || 60),
+              logout_schedule_enabled: Boolean(chkLoSched.checked),
             };
             if (editingId) payload.id = editingId;
             await api("/api/v1/rooms", {
@@ -1413,6 +1625,43 @@
       const room = getCurrentRoom();
       if (room) openPoweroffModal(room, [], room.name);
     });
+
+    const btnLogoutRoom = $("btn_logout_room");
+    if (btnLogoutRoom) {
+      btnLogoutRoom.addEventListener("click", () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        const hosts = Array.from(SELECTED_HOSTS);
+        const label = hosts.length ? t("batch_selected", { n: hosts.length }) : room.name;
+        openLogoutModal(room, hosts, label);
+      });
+    }
+    const btnLogoutCancel = $("btn_logout_cancel");
+    if (btnLogoutCancel) {
+      btnLogoutCancel.addEventListener("click", async () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        try {
+          await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout/cancel`, { method: "POST", body: "{}" });
+          showToast(t("msg_logout_cancelled"));
+          await refreshRooms();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+    const btnLoSched = $("btn_logout_sched_toggle");
+    if (btnLoSched) {
+      btnLoSched.addEventListener("click", async () => {
+        const room = getCurrentRoom();
+        if (!room) return;
+        try {
+          await api(`/api/v1/rooms/${encodeURIComponent(room.id)}/logout/schedule`, {
+            method: "POST",
+            body: JSON.stringify({ enabled: !room.logout_schedule_enabled }),
+          });
+          await refreshRooms();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
 
     // Column switcher & batch selection actions
     applyGridCols(GRID_COLS);

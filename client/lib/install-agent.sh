@@ -35,9 +35,11 @@ elif command -v dnf >/dev/null 2>&1; then
     fi
 elif command -v apt-get >/dev/null 2>&1; then
     if [ "$_LW_IS_GNOME_ONLY" = "1" ]; then
-        DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -y -qq python3-pil python3-tk >/dev/null 2>&1 || true
+        dpkg -s python3-pil python3-tk >/dev/null 2>&1 || \
+            DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -y -qq python3-pil python3-tk >/dev/null 2>&1 || true
     else
-        DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -y -qq kde-spectacle python3-pil python3-tk krfb xdg-desktop-portal xdg-desktop-portal-kde >/dev/null 2>&1 || true
+        dpkg -s kde-spectacle python3-pil python3-tk krfb xdg-desktop-portal xdg-desktop-portal-kde >/dev/null 2>&1 || \
+            DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -y -qq kde-spectacle python3-pil python3-tk krfb xdg-desktop-portal xdg-desktop-portal-kde >/dev/null 2>&1 || true
     fi
 elif command -v zypper >/dev/null 2>&1; then
     if [ "$_LW_IS_GNOME_ONLY" = "1" ]; then

@@ -143,7 +143,13 @@ class RemoteSessionManager:
         ttl_sec: float | None = None,
     ) -> RemoteSession:
         h_up = host.strip().upper()
-        proto = "rdp" if str(protocol).strip().lower() == "rdp" else "vnc"
+        p_norm = str(protocol).strip().lower()
+        if p_norm == "rdp":
+            proto = "rdp"
+        elif p_norm == "mirror":
+            proto = "mirror"
+        else:
+            proto = "vnc"
         now = time.time()
         ttl = float(ttl_sec if ttl_sec is not None else self.ttl_sec)
         with self._lock:
@@ -165,8 +171,8 @@ class RemoteSessionManager:
                 room_id=room_id,
                 actor=actor,
                 host_ip=host_ip.strip(),
-                port=self.rdp_port if proto == "rdp" else self.vnc_port,
-                password=generate_ephemeral_vnc_password(12 if proto == "rdp" else 8),
+                port=self.rdp_port if proto == "rdp" else (0 if proto == "mirror" else self.vnc_port),
+                password="" if proto == "mirror" else generate_ephemeral_vnc_password(12 if proto == "rdp" else 8),
                 view_only=bool(view_only),
                 created_at=now,
                 expires_at=now + ttl,
@@ -228,6 +234,19 @@ class RemoteSessionManager:
             if not sess:
                 return None
             if sess.room_id != room_id or not secrets.compare_digest(sess.ticket_id, str(ticket_id or "")):
+                return None
+            sess.expires_at = now + self.ttl_sec
+            return sess
+
+    def validate_agent_ticket(self, *, host: str, ticket_id: str, protocol: str = "mirror") -> RemoteSession | None:
+        h_up = host.strip().upper()
+        now = time.time()
+        with self._lock:
+            self._prune_unlocked(now)
+            sess = self._sessions.get(h_up)
+            if not sess or sess.protocol != protocol:
+                return None
+            if not secrets.compare_digest(sess.ticket_id, str(ticket_id or "")):
                 return None
             sess.expires_at = now + self.ttl_sec
             return sess

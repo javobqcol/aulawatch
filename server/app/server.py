@@ -35,6 +35,7 @@ from .guac_proxy import (
     handshake_guacd_rdp,
     is_guacd_available,
 )
+from .mirror_relay import MirrorRelay
 from .remote import RemoteSessionManager, bridge_websocket_to_vnc, compute_ws_accept, connect_vnc_with_retry
 from .rooms import RoomManager
 from .screens import MAX_JPEG_BYTES, ScreenStore, sanitize_host
@@ -94,10 +95,14 @@ class LabwatchContext:
         self.sessions = sessions or SessionManager(secret, ttl_sec=config.session_ttl_sec, secure_cookie=config.tls_enabled)
         self.audit = audit or AuditLogger(config.audit_log)
         self.remote = remote or RemoteSessionManager(vnc_port=config.vnc_port, rdp_port=config.rdp_port)
+        self.mirror_relay = MirrorRelay()
         self.demo = demo or DemoSessionManager(mediamtx_bin=config.mediamtx_bin, mediamtx_url=config.mediamtx_url)
         self.wol_sender = wol_sender
         self._broadcast_lock = threading.Lock()
         self._broadcasts: dict[str, dict[str, Any]] = {}
+        self._logout_lock = threading.Lock()
+        self._logouts: dict[str, dict[str, Any]] = {}
+        self._logout_suppressed: dict[str, str] = {}
         self._access_lock = threading.RLock()
         self._access_source = "server.conf"
         override = load_access_groups_override(config.state_dir)
@@ -137,6 +142,8 @@ class LabwatchContext:
         if k not in ("message", "url") or not val:
             raise ValueError("invalid_broadcast")
         if k == "url":
+            if "://" not in val and not val.lower().startswith(("javascript:", "data:", "file:", "vbscript:")):
+                val = "https://" + val
             parsed = urlparse(val)
             if parsed.scheme not in ("http", "https") or not parsed.netloc:
                 raise ValueError("invalid_url")
@@ -153,6 +160,119 @@ class LabwatchContext:
         with self._broadcast_lock:
             self._broadcasts[room_id] = rec
         return {"id": rec["id"], "kind": k, "value": val}
+
+    def schedule_logout(
+        self,
+        room_id: str,
+        *,
+        warn_sec: int = 60,
+        targets: list[str] | None = None,
+        source: str = "manual",
+        slot_key: str = "",
+        now_ts: float | None = None,
+    ) -> dict[str, Any]:
+        """Start a cancellable logout countdown for a room (or host subset)."""
+        now = float(now_ts if now_ts is not None else time.time())
+        warn = max(0, min(600, int(warn_sec)))
+        rec = {
+            "id": secrets.token_hex(6),
+            "warn_sec": warn,
+            "deadline_ts": now + warn,
+            "expires_at": now + warn + 60.0,
+            "targets": {str(h).strip().upper() for h in targets if str(h).strip()} if targets else None,
+            "source": "schedule" if source == "schedule" else "manual",
+            "slot_key": slot_key,
+        }
+        with self._logout_lock:
+            self._logouts[room_id] = rec
+            if slot_key:
+                self._logout_suppressed[room_id] = slot_key
+        return {
+            "id": rec["id"],
+            "warn_sec": warn,
+            "remaining_sec": warn,
+            "deadline_ts": int(rec["deadline_ts"]),
+            "source": rec["source"],
+            "execute": warn == 0,
+        }
+
+    def cancel_logout(self, room_id: str, *, now_dt: datetime.datetime | None = None) -> bool:
+        """Cancel any active logout countdown and suppress current schedule minute."""
+        dt = now_dt or datetime.datetime.now()
+        slot_key = dt.strftime("%Y-%m-%d %H:%M")
+        with self._logout_lock:
+            existed = self._logouts.pop(room_id, None) is not None
+            self._logout_suppressed[room_id] = slot_key
+            return existed
+
+    def _maybe_trigger_scheduled_logout(self, room_id: str, *, now_ts: float, now_dt: datetime.datetime) -> None:
+        room = self.rooms.get_room(room_id)
+        if not room or not room.get("logout_schedule_enabled"):
+            return
+        times = room.get("logout_times") or []
+        if not times:
+            return
+        hhmm = now_dt.strftime("%H:%M")
+        slot_key = now_dt.strftime("%Y-%m-%d %H:%M")
+        if hhmm not in times:
+            return
+        with self._logout_lock:
+            if room_id in self._logouts or self._logout_suppressed.get(room_id) == slot_key:
+                return
+            warn = max(10, min(600, int(room.get("logout_warn_sec", 60))))
+            self._logouts[room_id] = {
+                "id": secrets.token_hex(6),
+                "warn_sec": warn,
+                "deadline_ts": now_ts + warn,
+                "expires_at": now_ts + warn + 60.0,
+                "targets": None,
+                "source": "schedule",
+                "slot_key": slot_key,
+            }
+            self._logout_suppressed[room_id] = slot_key
+
+    def get_logout_state(
+        self,
+        room_id: str,
+        *,
+        now_ts: float | None = None,
+        now_dt: datetime.datetime | None = None,
+    ) -> dict[str, Any] | None:
+        now = float(now_ts if now_ts is not None else time.time())
+        dt = now_dt or datetime.datetime.now()
+        self._maybe_trigger_scheduled_logout(room_id, now_ts=now, now_dt=dt)
+        with self._logout_lock:
+            rec = self._logouts.get(room_id)
+            if not rec:
+                return None
+            if now >= rec["expires_at"]:
+                self._logouts.pop(room_id, None)
+                return None
+            rem = max(0, int(round(rec["deadline_ts"] - now)))
+            return {
+                "id": rec["id"],
+                "warn_sec": rec["warn_sec"],
+                "remaining_sec": rem,
+                "deadline_ts": int(rec["deadline_ts"]),
+                "source": rec["source"],
+                "execute": now >= rec["deadline_ts"],
+                "targets": set(rec["targets"]) if rec["targets"] is not None else None,
+            }
+
+    def get_logout_directive(self, room_id: str, host: str) -> dict[str, Any] | None:
+        st = self.get_logout_state(room_id)
+        if not st:
+            return None
+        targets = st["targets"]
+        if targets is not None and str(host).strip().upper() not in targets:
+            return None
+        return {
+            "id": st["id"],
+            "warn_sec": st["warn_sec"],
+            "remaining_sec": st["remaining_sec"],
+            "deadline_ts": st["deadline_ts"],
+            "execute": st["execute"],
+        }
 
     def get_broadcast_directive(self, room_id: str, host: str) -> dict[str, Any] | None:
         with self._broadcast_lock:
@@ -217,7 +337,19 @@ class LabwatchContext:
                 "last_screen_ts": live["last_screen_ts"],
                 "pending_poweroff": h_name in (room.get("pending_poweroff") or []),
             })
-        return {**room, "hosts": hosts_out, "demo": self.demo.get_room_state(room["id"])}
+        lo_st = self.get_logout_state(room["id"])
+        lo_view = (
+            {
+                "id": lo_st["id"],
+                "warn_sec": lo_st["warn_sec"],
+                "remaining_sec": lo_st["remaining_sec"],
+                "source": lo_st["source"],
+                "execute": lo_st["execute"],
+            }
+            if lo_st
+            else None
+        )
+        return {**room, "hosts": hosts_out, "demo": self.demo.get_room_state(room["id"]), "logout_pending": lo_view}
 
 
 class LabwatchHTTPServer(ThreadingHTTPServer):
@@ -483,6 +615,75 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         finally:
             ctx.remote.stop(host, room_id=room_id, ticket_id=ticket_id)
 
+    def _complete_ws_handshake(self, *, subprotocol: str = "") -> bool:
+        ws_key = (self.headers.get("Sec-WebSocket-Key") or "").strip()
+        upgrade = (self.headers.get("Upgrade") or "").strip().lower()
+        if upgrade != "websocket" or not ws_key:
+            self._send_json({"ok": False, "error": "websocket_upgrade_required"}, 426)
+            return False
+        accept = compute_ws_accept(ws_key)
+        lines = [
+            "HTTP/1.1 101 Switching Protocols",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            f"Sec-WebSocket-Accept: {accept}",
+        ]
+        if subprotocol:
+            lines.append(f"Sec-WebSocket-Protocol: {subprotocol}")
+        self.connection.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
+        self.close_connection = True
+        return True
+
+    def _handle_agent_mirror_ws(self, host: str, ticket_id: str) -> None:
+        ctx = self.server.ctx
+        if not self._require_agent():
+            return
+        remote_sess = ctx.remote.validate_agent_ticket(host=host, ticket_id=ticket_id, protocol="mirror")
+        if not remote_sess:
+            self._send_json({"ok": False, "error": "invalid_or_expired_ticket"}, 403)
+            return
+        if not self._complete_ws_handshake():
+            return
+        ctx.audit.record(
+            "remote.mirror_agent_connected",
+            actor="agent", target=f"{remote_sess.room_id}:{host}", ok=True, ip=self._client_ip(),
+        )
+        ctx.mirror_relay.pump_agent(
+            host, ticket_id, self.connection,
+            on_activity=lambda: ctx.remote.touch(host, ticket_id),
+        )
+
+    def _handle_viewer_mirror_ws(self, room_id: str, host: str, ticket_id: str) -> None:
+        ctx = self.server.ctx
+        sess = self._require_session()
+        if not sess:
+            return
+        room = ctx.rooms.get_room(room_id)
+        if not room:
+            self._send_json({"ok": False, "error": "room_not_found"}, 404)
+            return
+        if not ctx.rooms.user_can_access_room(sess["role"], set(sess.get("groups") or []), room):
+            self._send_json({"ok": False, "error": "forbidden"}, 403)
+            return
+        remote_sess = ctx.remote.validate_ws_ticket(room_id=room_id, host=host, ticket_id=ticket_id)
+        if not remote_sess or remote_sess.protocol != "mirror":
+            self._send_json({"ok": False, "error": "invalid_or_expired_ticket"}, 403)
+            return
+        if not self._complete_ws_handshake():
+            return
+        ctx.audit.record(
+            "remote.mirror_viewer_connected",
+            actor=sess["u"], target=f"{room_id}:{host}", ok=True, ip=self._client_ip(),
+        )
+        try:
+            ctx.mirror_relay.pump_viewer(
+                host, ticket_id, self.connection,
+                view_only=remote_sess.view_only,
+                on_activity=lambda: ctx.remote.touch(host, ticket_id),
+            )
+        finally:
+            ctx.remote.stop(host, room_id=room_id, ticket_id=ticket_id)
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -535,6 +736,9 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             bc = ctx.get_broadcast_directive(str(pol.get("room_id") or ""), host)
             if bc:
                 pol["broadcast"] = bc
+            lo = ctx.get_logout_directive(str(pol.get("room_id") or ""), host)
+            if lo:
+                pol["logout"] = lo
             self._send_json(pol)
             return
 
@@ -597,18 +801,31 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(blob, "image/jpeg", cache_control="no-store")
             return
 
+        # Agent outbound mirror WebSocket: /api/v1/agent/mirror/ws?host=<HOST>&ticket=<ID>
+        if path == "/api/v1/agent/mirror/ws":
+            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Labwatch-Host") or "")
+            ticket_id = qs.get("ticket", [""])[0]
+            if not host or not ticket_id:
+                self._send_json({"ok": False, "error": "invalid_host_or_ticket"}, 400)
+                return
+            self._handle_agent_mirror_ws(host, ticket_id)
+            return
+
         # WebSocket proxies for interactive remote control:
-        #   noVNC: /api/v1/rooms/<room>/remote/<host>/ws?ticket=<id>
-        #   guacd: /api/v1/rooms/<room>/remote/<host>/rdp-ws?ticket=<id>
+        #   noVNC:  /api/v1/rooms/<room>/remote/<host>/ws?ticket=<id>
+        #   guacd:  /api/v1/rooms/<room>/remote/<host>/rdp-ws?ticket=<id>
+        #   mirror: /api/v1/rooms/<room>/remote/<host>/mirror-ws?ticket=<id>
         parts = [p for p in path.split("/") if p]
-        if len(parts) == 7 and parts[:3] == ["api", "v1", "rooms"] and parts[4] == "remote" and parts[6] in ("ws", "rdp-ws"):
+        if len(parts) == 7 and parts[:3] == ["api", "v1", "rooms"] and parts[4] == "remote" and parts[6] in ("ws", "rdp-ws", "mirror-ws"):
             room_id = unquote(parts[3])
             host = sanitize_host(unquote(parts[5]))
             ticket_id = qs.get("ticket", [""])[0]
             if not host:
                 self._send_json({"ok": False, "error": "invalid_host"}, 400)
                 return
-            if parts[6] == "rdp-ws":
+            if parts[6] == "mirror-ws":
+                self._handle_viewer_mirror_ws(room_id, host, ticket_id)
+            elif parts[6] == "rdp-ws":
                 self._handle_remote_rdp_ws(room_id, host, ticket_id)
             else:
                 self._handle_remote_ws(room_id, host, ticket_id)
@@ -904,8 +1121,9 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                 guac_js_ok = (Path(ctx.config.portal_dir) / "vendor" / "guacamole-common.min.js").is_file()
                 req_proto = str(body.get("protocol") or "").strip().lower()
                 host_backend = str(host_entry.get("remote_backend") or "").strip().lower()
-                use_rdp = bool(rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend == "grd-rdp"))
-                protocol = "rdp" if use_rdp else "vnc"
+                use_mirror = bool(req_proto == "mirror" or host_backend == "win-mirror")
+                use_rdp = bool(not use_mirror and rdp_ok and guac_js_ok and (req_proto == "rdp" or host_backend in ("grd-rdp", "win-rdp")))
+                protocol = "mirror" if use_mirror else ("rdp" if use_rdp else "vnc")
                 rsess = ctx.remote.start_or_refresh(
                     host=host, room_id=room_id, actor=sess["u"], host_ip=host_ip, view_only=view_only, protocol=protocol,
                 )
@@ -926,6 +1144,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     "view_only": rsess.view_only,
                     "ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/ws?ticket={rsess.ticket_id}",
                     "rdp_ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/rdp-ws?ticket={rsess.ticket_id}" if rsess.protocol == "rdp" else "",
+                    "mirror_ws_path": f"/api/v1/rooms/{room_id}/remote/{host}/mirror-ws?ticket={rsess.ticket_id}" if rsess.protocol == "mirror" else "",
                     "display_scale": float(host_entry.get("display_scale") or 1.0),
                     "novnc_available": novnc_ok,
                     "rdp_available": rdp_ok and guac_js_ok,
@@ -971,6 +1190,43 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     ip=self._client_ip(), details={"kind": bc["kind"], "targets": targets or "all"},
                 )
                 self._send_json({"ok": True, "broadcast": bc})
+                return
+
+            if action == "logout":
+                sub = parts[5] if len(parts) >= 6 else ""
+                if sub == "cancel":
+                    cancelled = ctx.cancel_logout(room_id)
+                    ctx.audit.record("room.logout_cancel", actor=sess["u"], target=room_id, ok=True, ip=self._client_ip(), details={"cancelled": cancelled})
+                    self._send_json({"ok": True, "cancelled": cancelled})
+                    return
+                if sub == "schedule":
+                    enabled = bool(body.get("enabled", False))
+                    updated_room = ctx.rooms.set_logout_schedule_enabled(room_id, enabled)
+                    if not updated_room:
+                        self._send_json({"ok": False, "error": "room_not_found"}, 404)
+                        return
+                    if not enabled:
+                        ctx.cancel_logout(room_id)
+                    ctx.audit.record("room.logout_schedule", actor=sess["u"], target=room_id, ok=True, ip=self._client_ip(), details={"enabled": enabled})
+                    self._send_json({"ok": True, "logout_schedule_enabled": enabled})
+                    return
+                password = str(body.get("password") or "")
+                if not ctx.auth.verify_credentials(sess["u"], password):
+                    ctx.audit.record("room.logout", actor=sess["u"], target=room_id, ok=False, ip=self._client_ip(), details={"reason": "bad_password"})
+                    self._send_json({"ok": False, "error": "password_verification_failed"}, 403)
+                    return
+                raw_hosts = body.get("hosts")
+                targets = [sanitize_host(str(h)) for h in raw_hosts if sanitize_host(str(h))] if isinstance(raw_hosts, list) and raw_hosts else None
+                try:
+                    warn_sec = int(body.get("warn_sec", room.get("logout_warn_sec", 60)))
+                except (TypeError, ValueError):
+                    warn_sec = 60
+                lo = ctx.schedule_logout(room_id, warn_sec=warn_sec, targets=targets, source="manual")
+                ctx.audit.record(
+                    "room.logout", actor=sess["u"], target=room_id, ok=True,
+                    ip=self._client_ip(), details={"warn_sec": lo["warn_sec"], "targets": targets or "all"},
+                )
+                self._send_json({"ok": True, "logout": lo})
                 return
 
             if action == "wol":

@@ -96,5 +96,19 @@
   "bc_ph_message": "ej. Quedan 5 minutos para terminar.",
   "bc_ph_url": "https://moodle.ejemplo.org",
   "bc_send": "Enviar",
-  "msg_broadcast_sent": "Enviado a {target}."
+  "msg_broadcast_sent": "Enviado a {target}.",
+  "btn_logout_room": "Cerrar sesión del salón",
+  "btn_cancel_logout": "Cancelar cierre",
+  "logout_banner_tpl": "Cierre de sesión programado en {sec} s ({src}).",
+  "logout_src_manual": "manual",
+  "logout_src_schedule": "horario",
+  "msg_logout_scheduled": "Aviso enviado ({sec} s para cerrar sesión).",
+  "msg_logout_cancelled": "Cierre de sesión cancelado.",
+  "logout_sched_on": "Auto-cierre: ACTIVO",
+  "logout_sched_off": "Auto-cierre: PAUSADO",
+  "fld_logout_times": "Horas de auto-cierre (opcional, HH:MM separadas por coma, ej. 09:55, 11:55, 16:55)",
+  "fld_logout_warn": "Aviso previo antes de cerrar sesión (segundos)",
+  "fld_logout_sched_enabled": "Activar auto-cierre por horario en este salón",
+  "modal_logout_title": "Confirmar Cierre de Sesión ({target})",
+  "modal_logout_hint": "Vuelve a escribir tu contraseña de Active Directory para iniciar la cuenta regresiva de cierre de sesión."
 }

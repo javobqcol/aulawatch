@@ -37,12 +37,40 @@ def detect_active_session() -> tuple[str, int, int]:
             continue
         sid = parts[0]
         try:
-            u = subprocess.check_output(["loginctl", "show-session", sid, "-p", "Name", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip()
-            uid = int(subprocess.check_output(["loginctl", "show-session", sid, "-p", "User", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip())
-            active = subprocess.check_output(["loginctl", "show-session", sid, "-p", "Active", "--value"], text=True, stderr=subprocess.DEVNULL, timeout=2).strip()
+            raw = subprocess.check_output(
+                [
+                    "loginctl", "show-session", sid,
+                    "-p", "Name", "-p", "User", "-p", "Active",
+                    "-p", "State", "-p", "Class", "-p", "Type",
+                ],
+                text=True, stderr=subprocess.DEVNULL, timeout=2,
+            )
         except Exception:
             continue
-        if not u or u in ("sddm", "plasmalogin", "root") or uid < 1000:
+        props: dict[str, str] = {}
+        for pline in raw.splitlines():
+            if "=" in pline:
+                k, v = pline.split("=", 1)
+                props[k.strip()] = v.strip()
+        u = props.get("Name", "")
+        try:
+            uid = int(props.get("User", "0") or "0")
+        except ValueError:
+            continue
+        active = props.get("Active", "")
+        state = props.get("State", "")
+        sclass = props.get("Class", "")
+        stype = props.get("Type", "")
+        if not u or uid < 1000:
+            continue
+        if u in ("sddm", "plasmalogin", "gdm", "gdm3", "lightdm", "root") or u.startswith("gdm-greeter"):
+            continue
+        # Ignore greeters, background managers, SSH/TTY, and closing/lingering sessions
+        if sclass and sclass != "user":
+            continue
+        if state and state != "active":
+            continue
+        if stype and stype not in ("wayland", "x11"):
             continue
         try:
             gid = pwd.getpwnam(u).pw_gid
@@ -50,7 +78,7 @@ def detect_active_session() -> tuple[str, int, int]:
             gid = uid
         if active == "yes" and uid >= 10000:
             return u, uid, gid
-        if not fallback[0]:
+        if active == "yes" and not fallback[0]:
             fallback = (u, uid, gid)
     return fallback
 
@@ -231,6 +259,38 @@ def _sync_user_broadcast_directive(uid: int, gid: int, broadcast: dict[str, Any]
             )
 
 
+def _sync_user_logout_directive(uid: int, gid: int, logout: dict[str, Any] | None) -> None:
+    """Write or clear per-user 0600 logout countdown directive in /run/user/<uid>/."""
+    if uid < 1000:
+        return
+    rt_dir = Path(f"/run/user/{uid}")
+    if not rt_dir.is_dir():
+        return
+    dest = rt_dir / "labwatch-logout.json"
+    if not (isinstance(logout, dict) and logout.get("id")):
+        if dest.exists() or dest.is_symlink():
+            dest.unlink(missing_ok=True)
+        return
+    payload = json.dumps({
+        "id": str(logout["id"]),
+        "warn_sec": int(logout.get("warn_sec") or 60),
+        "remaining_sec": int(logout.get("remaining_sec") or 0),
+        "execute": bool(logout.get("execute", False)),
+    }, ensure_ascii=False) + "\n"
+    old = dest.read_text(encoding="utf-8", errors="ignore") if dest.is_file() and not dest.is_symlink() else ""
+    if old != payload:
+        tmp = rt_dir / f".labwatch-logout.{os.getpid()}.tmp"
+        tmp.write_text(payload, encoding="utf-8")
+        os.chown(tmp, uid, gid)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dest)
+        if (rt_dir / "bus").exists():
+            subprocess.run(
+                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "labwatch-agent.service"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
+            )
+
+
 def run_heartbeat_tick(config: ClientConfig) -> int:
     host = config.hostname_short
     user, uid, gid = detect_active_session()
@@ -246,6 +306,7 @@ def run_heartbeat_tick(config: ClientConfig) -> int:
         _sync_user_remote_directive(uid, gid, policy.get("remote") if isinstance(policy.get("remote"), dict) else None)
         _sync_user_demo_directive(uid, gid, policy.get("demo") if isinstance(policy.get("demo"), dict) else None)
         _sync_user_broadcast_directive(uid, gid, policy.get("broadcast") if isinstance(policy.get("broadcast"), dict) else None)
+        _sync_user_logout_directive(uid, gid, policy.get("logout") if isinstance(policy.get("logout"), dict) else None)
         if policy.get("poweroff") is True:
             client.send_heartbeat({
                 "host": host,

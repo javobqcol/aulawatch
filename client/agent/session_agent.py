@@ -195,6 +195,116 @@ def handle_broadcast_directive(rt_dir: Path) -> bool:
     return False
 
 
+def handle_logout_directive(rt_dir: Path) -> str:
+    """Warn the user before a scheduled/manual logout, then terminate session cleanly.
+
+    Returns 'warned', 'executed', or '' if nothing ran.
+    """
+    src = rt_dir / "labwatch-logout.json"
+    if not src.is_file() or src.is_symlink():
+        return ""
+    try:
+        data = json.loads(src.read_text(encoding="utf-8"))
+        lid = str(data.get("id") or "").strip()
+        rem = max(0, int(data.get("remaining_sec") or 0))
+        execute = bool(data.get("execute", False))
+    except Exception:
+        return ""
+    if not lid:
+        return ""
+    warned_file = rt_dir / "labwatch-logout.warned"
+    done_file = rt_dir / "labwatch-logout.done"
+    prev_done = done_file.read_text(encoding="utf-8", errors="ignore").strip() if done_file.is_file() else ""
+    if prev_done == lid:
+        return ""
+
+    if execute:
+        try:
+            done_file.write_text(lid + "\n", encoding="utf-8")
+            os.chmod(done_file, 0o600)
+            src.unlink(missing_ok=True)
+        except OSError:
+            pass
+        # Use official DE-native D-Bus / CLI logout so KWin/Mutter release the VT cleanly.
+        # Avoid abrupt `loginctl terminate-session` on Wayland (can strand Arch/SDDM on a blinking cursor).
+        desk = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
+        if "kde" in desk:
+            gdbus = shutil.which("gdbus")
+            if gdbus:
+                res = subprocess.run(
+                    [
+                        gdbus, "call", "--session",
+                        "--dest", "org.kde.Shutdown",
+                        "--object-path", "/Shutdown",
+                        "--method", "org.kde.Shutdown.logout",
+                    ],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                )
+                if res.returncode == 0:
+                    return "executed"
+            for qd in ("qdbus6", "qdbus-qt6", "qdbus"):
+                qd_bin = shutil.which(qd)
+                if qd_bin:
+                    res = subprocess.run(
+                        [qd_bin, "org.kde.Shutdown", "/Shutdown", "logout"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                    )
+                    if res.returncode == 0:
+                        return "executed"
+            return ""
+        if "gnome" in desk:
+            gsq = shutil.which("gnome-session-quit")
+            if gsq:
+                res = subprocess.run(
+                    [gsq, "--logout", "--no-prompt"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                )
+                if res.returncode == 0:
+                    return "executed"
+            gdbus = shutil.which("gdbus")
+            if gdbus:
+                res = subprocess.run(
+                    [
+                        gdbus, "call", "--session",
+                        "--dest", "org.gnome.SessionManager",
+                        "--object-path", "/org/gnome/SessionManager",
+                        "--method", "org.gnome.SessionManager.Logout",
+                        "1",
+                    ],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+                )
+                if res.returncode == 0:
+                    return "executed"
+            return ""
+
+        loginctl = shutil.which("loginctl")
+        if loginctl:
+            sid = (os.environ.get("XDG_SESSION_ID") or "").strip()
+            user = (os.environ.get("USER") or "").strip()
+            if sid:
+                subprocess.run([loginctl, "terminate-session", sid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+            elif user:
+                subprocess.run([loginctl, "terminate-user", user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+            return "executed"
+        return ""
+
+    prev_warned = warned_file.read_text(encoding="utf-8", errors="ignore").strip() if warned_file.is_file() else ""
+    if prev_warned != lid:
+        try:
+            warned_file.write_text(lid + "\n", encoding="utf-8")
+            os.chmod(warned_file, 0o600)
+        except OSError:
+            pass
+        notify = shutil.which("notify-send")
+        if notify:
+            subprocess.run(
+                [notify, "--app-name=LabWatch", "--urgency=critical", tr("logout_warn_title"), tr("logout_warn_body", sec=rem)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, check=False,
+            )
+            return "warned"
+    return ""
+
+
 def run_session_tick(config: ClientConfig) -> int:
     state = _read_state(config)
     mode = str(state.get("mode") or "normal").lower()
@@ -208,6 +318,7 @@ def run_session_tick(config: ClientConfig) -> int:
         sync_remote_vnc(rt)
         sync_demo_view(rt, config.server_url)
         handle_broadcast_directive(rt)
+        handle_logout_directive(rt)
 
     # Normal mode: 1 compact capture per timer tick (~4-5s).
     # Focus Turbo-FPS mode (teacher zoomed this host): capture 4 frames @ 1 FPS in HD!

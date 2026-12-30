@@ -142,6 +142,19 @@ The server enforces isolation on every endpoint (`403 Forbidden` for thumbnails,
 python3 -m unittest discover -s tests -v
 ```
 
+## Windows 10 / 11 Client (`client-win/` — Experimental)
+
+> **Experimental:** The native Windows agent is functional and tested on Windows 10/11 (Spanish), but still considered **experimental** (e.g. non-admin student accounts may need the planned `SYSTEM` service split for `HKLM`/USB policies, and there is no built-in auto-updater yet).
+
+A native, zero-dependency Go agent (~6.9 MB static `labwatch-agent-win.exe`) supports Windows 10/11 workstations joined to AD:
+
+- **Live in-session Remote Control (`win-mirror`):** streams DPI-aware Full HD JPEG over WSS `:8443` with Win32 `SendInput` (including Unicode accents/`ñ`), zero inbound firewall ports, and **never kicks the student off**.
+- **Attention overlay, Exam Mode, Message, Open URL, Logout & Poweroff.**
+- **Build from Linux:** `./client-win/build.sh`
+- **One-command update (with Windows OpenSSH):** `./client-win/deploy-win.sh --host <IP> --user <USER>`
+
+See full install, OpenSSH setup, and manual fallback steps in [client-win/README.md](client-win/README.md).
+
 ## License
 
 GNU General Public License v3.0 or later ([LICENSE](LICENSE)).

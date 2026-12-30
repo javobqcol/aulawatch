@@ -852,6 +852,72 @@ class TestLabwatchHTTPServer(unittest.TestCase):
 
         self.assertEqual(seen_connect, [["connect", "10.10.0.55", "3389", "labwatch", "SecretPassword12", "true"]])
 
+    def test_room_logout_countdown_cancel_and_schedule_toggle(self) -> None:
+        import datetime as _dt
+
+        t_cookie, t_csrf = self._login("teacher1", "teachpass")
+        # Room isolation: teacher1 cannot schedule logout on lab2
+        st, _, _ = self._req(
+            "POST", "/api/v1/rooms/lab2/logout",
+            {"warn_sec": 60},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 403)
+
+        # Manual logout requires AD password confirmation (403 without / wrong password)
+        st, _, _ = self._req(
+            "POST", "/api/v1/rooms/lab1/logout",
+            {"warn_sec": 45, "hosts": ["LAB1-PC01"], "password": "wrong"},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 403)
+
+        # Manual logout countdown visible only on target room agents
+        st, _, raw = self._req(
+            "POST", "/api/v1/rooms/lab1/logout",
+            {"warn_sec": 45, "hosts": ["LAB1-PC01"], "password": "teachpass"},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 200)
+        lo_id = json.loads(raw)["logout"]["id"]
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        self.assertEqual(json.loads(raw)["logout"]["id"], lo_id)
+        self.assertFalse(json.loads(raw)["logout"]["execute"])
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        self.assertNotIn("logout", json.loads(raw))
+
+        # Cancel clears countdown
+        st, _, raw = self._req(
+            "POST", "/api/v1/rooms/lab1/logout/cancel",
+            {},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 200)
+        self.assertTrue(json.loads(raw)["cancelled"])
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        self.assertNotIn("logout", json.loads(raw))
+
+        # Schedule auto-trigger and pause toggle (without erasing times)
+        r = self.ctx.rooms.get_room("lab1")
+        self.ctx.rooms.upsert_room({**r, "logout_times": ["9:05", "16:30"], "logout_warn_sec": 90, "logout_schedule_enabled": True})
+        self.assertEqual(self.ctx.rooms.get_room("lab1")["logout_times"], ["09:05", "16:30"])
+        self.ctx._logout_suppressed.pop("lab1", None)
+        fake_dt = _dt.datetime(2026, 12, 27, 16, 30, 5)
+        st_auto = self.ctx.get_logout_state("lab1", now_ts=1000.0, now_dt=fake_dt)
+        self.assertIsNotNone(st_auto)
+        self.assertEqual(st_auto["source"], "schedule")
+        self.assertEqual(st_auto["warn_sec"], 90)
+        # Toggle off pauses schedule & clears active countdown while keeping logout_times
+        st, _, raw = self._req(
+            "POST", "/api/v1/rooms/lab1/logout/schedule",
+            {"enabled": False},
+            {"Cookie": t_cookie, "X-CSRF-Token": t_csrf},
+        )
+        self.assertEqual(st, 200)
+        self.assertFalse(json.loads(raw)["logout_schedule_enabled"])
+        self.assertEqual(self.ctx.rooms.get_room("lab1")["logout_times"], ["09:05", "16:30"])
+        self.assertIsNone(self.ctx.get_logout_state("lab1", now_ts=1001.0, now_dt=fake_dt))
+
 
 if __name__ == "__main__":
     unittest.main()
