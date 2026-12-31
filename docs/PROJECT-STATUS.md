@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-30
-- **Active milestone:** **v2.3.0 (`main` `c0cf17e`) + `dev` `win-mirror` VERIFIED LIVE on Spanish Windows 10 (`V2-WIN10`)** — Pure-stdlib bidirectional WSS `:8443` live mirror + Win32 `SendInput` relay (`KEYEVENTF_UNICODE` for accents/`ñ`), **zero freezes** (`_LockedWS` thread-safe `select.select` + `pending()` fix for OpenSSL `SSLSocket`), **crisp FHD capture** (`SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `GetDeviceCaps` + bilinear downscale + JPEG q`90`), and Guacamole `dispEl` scaling fix (`ResizeObserver`). **5/5 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`).
-- **Next agreed milestone:** Promote `labwatch` `dev → main` (`v2.4.0`) and evaluate split `SYSTEM` service vs. session agent for locked-down student accounts (`HKLM`/`USBSTOR`).
+- **Last updated:** 2026-12-31
+- **Active milestone:** **v2.4.0 (`main` `f7669a4`) + `dev` complete Windows agent & CI** — Added **Demo Broadcast receiving** (`pol.Demo` in isolated Edge/Chrome kiosk window), **auto-update from `:8443`** (`/api/v1/agent/win/{latest,download}` with strict SHA-256 verification), **`-mode all|system|session` split** (`install.ps1 -SplitSystem` for non-admin student accounts), **GitHub Actions CI** (`dev` + `main` + Go Windows cross-compile), and **`tools/smoke-test.sh`**. **7/7 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`).
+- **Next agreed milestone:** When lab VMs are up, deploy `server.py` + `labwatch-agent-win.exe` to `v2-dc01`, run `./tools/smoke-test.sh --server 10.10.0.10 --win 10.10.0.115`, test Demo Broadcast + auto-update + `-SplitSystem` on `V2-WIN10`, then promote `dev → main`.
 
 ---
 

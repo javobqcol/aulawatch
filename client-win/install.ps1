@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Token,
     [string]$CaCert = "",
     [string]$Lang = "es",
-    [switch]$InsecureSkipVerify
+    [switch]$InsecureSkipVerify,
+    [switch]$SplitSystem
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,7 +40,21 @@ $jsonText = $cfg | ConvertTo-Json
 # (S-1-5-18=SYSTEM, S-1-5-32-544=Administrators, S-1-5-32-545=Users)
 icacls $InstallDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX" | Out-Null
 
-$action = New-ScheduledTaskAction -Execute $ExeDest -Argument "--config `"$CfgDest`""
+$sessionArg = "--config `"$CfgDest`""
+if ($SplitSystem) {
+    $sessionArg = "--config `"$CfgDest`" --mode session"
+    $SysTaskName = "LabWatchSystemAgent"
+    $sysAction = New-ScheduledTaskAction -Execute $ExeDest -Argument "--config `"$CfgDest`" --mode system"
+    $sysTrigger = New-ScheduledTaskTrigger -AtStartup
+    $sysPrincipal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount -RunLevel Highest
+    $sysSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    Unregister-ScheduledTask -TaskName $SysTaskName -Confirm:$false -ErrorAction SilentlyContinue
+    Register-ScheduledTask -TaskName $SysTaskName -Action $sysAction -Trigger $sysTrigger -Principal $sysPrincipal -Settings $sysSettings -ErrorAction Stop | Out-Null
+    Start-ScheduledTask -TaskName $SysTaskName -ErrorAction SilentlyContinue
+    Write-Host "OK: Elevated SYSTEM task scheduled ($SysTaskName)." -ForegroundColor Green
+}
+
+$action = New-ScheduledTaskAction -Execute $ExeDest -Argument $sessionArg
 $trigger = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -GroupId "S-1-5-32-545" -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)

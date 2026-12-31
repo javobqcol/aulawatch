@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -740,6 +741,42 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             if lo:
                 pol["logout"] = lo
             self._send_json(pol)
+            return
+
+        if path == "/api/v1/agent/win/latest":
+            if not self._require_agent():
+                return
+            exe = Path("/opt/labwatch/client-win/dist/labwatch-agent-win.exe")
+            if not exe.is_file():
+                self._send_json({"ok": False, "available": False}, 404)
+                return
+            raw = exe.read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+            self._send_json({
+                "ok": True,
+                "available": True,
+                "sha256": sha,
+                "size": len(raw),
+                "download_path": "/api/v1/agent/win/download",
+            })
+            return
+
+        if path == "/api/v1/agent/win/download":
+            if not self._require_agent():
+                return
+            exe = Path("/opt/labwatch/client-win/dist/labwatch-agent-win.exe")
+            if not exe.is_file():
+                self._send_json({"ok": False, "error": "not_found"}, 404)
+                return
+            raw = exe.read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Labwatch-SHA256", sha)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
             return
 
         if path == "/api/v1/rooms":

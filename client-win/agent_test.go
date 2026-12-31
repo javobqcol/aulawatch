@@ -166,3 +166,17 @@ func TestBuildDemoViewerURL(t *testing.T) {
 		t.Fatalf("unexpected demo URL:\n got: %q\nwant: %q", u, want)
 	}
 }
+
+func TestNeedsSelfUpdate(t *testing.T) {
+	a := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	b := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	if needsSelfUpdate(a, a) {
+		t.Fatal("expected false when hashes match")
+	}
+	if !needsSelfUpdate(a, b) {
+		t.Fatal("expected true when hashes differ")
+	}
+	if needsSelfUpdate(a, "short") {
+		t.Fatal("expected false for invalid remote hash")
+	}
+}
