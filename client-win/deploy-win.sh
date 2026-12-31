@@ -64,7 +64,7 @@ scp "$WIN_BIN" "${WIN_USER}@${WIN_HOST}:${REMOTE_NEW}"
 
 echo "==> [2/3] Stopping task '${WIN_TASK}', replacing binary, verifying SHA-256, and restarting..."
 REMOTE_OUT="$(ssh "${WIN_USER}@${WIN_HOST}" \
-    "schtasks /end /tn \"${WIN_TASK}\" >nul 2>&1 & taskkill /F /IM ${EXE_NAME} >nul 2>&1 & timeout /t 2 >nul & move /Y \"${REMOTE_NEW_BACK}\" \"${REMOTE_EXE_BACK}\" && certutil -hashfile \"${REMOTE_EXE_BACK}\" SHA256 && schtasks /run /tn \"${WIN_TASK}\"" \
+    "schtasks /end /tn \"${WIN_TASK}\" >nul 2>&1 & taskkill /F /IM ${EXE_NAME} >nul 2>&1 & ping -n 3 127.0.0.1 >nul & move /Y \"${REMOTE_NEW_BACK}\" \"${REMOTE_EXE_BACK}\" && certutil -hashfile \"${REMOTE_EXE_BACK}\" SHA256 && schtasks /run /tn \"${WIN_TASK}\"" \
     | tr -d '\r')"
 
 printf '%s\n' "$REMOTE_OUT"

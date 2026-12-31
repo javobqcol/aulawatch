@@ -38,6 +38,14 @@ type RemoteDirective struct {
 	ViewOnly bool   `json:"view_only"`
 }
 
+type DemoDirective struct {
+	Active    bool   `json:"active"`
+	Stream    string `json:"stream"`
+	StartedBy string `json:"started_by"`
+	ViewToken string `json:"view_token"`
+	WhepPath  string `json:"whep_path"`
+}
+
 type PolicyResponse struct {
 	OK            bool                `json:"ok"`
 	Host          string              `json:"host"`
@@ -50,6 +58,7 @@ type PolicyResponse struct {
 	Poweroff      bool                `json:"poweroff"`
 	Focus         bool                `json:"focus"`
 	Remote        *RemoteDirective    `json:"remote,omitempty"`
+	Demo          *DemoDirective      `json:"demo,omitempty"`
 	Broadcast     *BroadcastDirective `json:"broadcast,omitempty"`
 	Logout        *LogoutDirective    `json:"logout,omitempty"`
 }
@@ -139,6 +148,42 @@ func (a *APIClient) FetchPolicy() (*PolicyResponse, error) {
 
 func (a *APIClient) SendHeartbeat(hb HeartbeatPayload) error {
 	return a.doJSON(http.MethodPost, "/api/v1/agent/heartbeat", hb, nil)
+}
+
+type WinLatestResponse struct {
+	OK           bool   `json:"ok"`
+	Available    bool   `json:"available"`
+	SHA256       string `json:"sha256"`
+	Size         int64  `json:"size"`
+	DownloadPath string `json:"download_path"`
+}
+
+func (a *APIClient) FetchWinLatest() (*WinLatestResponse, error) {
+	var out WinLatestResponse
+	if err := a.doJSON(http.MethodGet, "/api/v1/agent/win/latest", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (a *APIClient) DownloadWinBinary(path string) ([]byte, error) {
+	if path == "" {
+		path = "/api/v1/agent/win/download"
+	}
+	req, err := http.NewRequest(http.MethodGet, a.cfg.ServerURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Labwatch-Token", a.cfg.Token)
+	resp, err := a.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("download win binary: HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 64*1024*1024))
 }
 
 func (a *APIClient) UploadScreen(jpegBytes []byte) error {

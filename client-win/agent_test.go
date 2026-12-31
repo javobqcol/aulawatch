@@ -150,3 +150,33 @@ func TestMirrorWSFramingAndAccept(t *testing.T) {
 		t.Fatalf("InputEvent decode failed: ev=%+v err=%v", ev, err)
 	}
 }
+
+func TestBuildDemoViewerURL(t *testing.T) {
+	if u := buildDemoViewerURL("https://10.10.0.10:8443", &DemoDirective{Active: false, Stream: "lw_1", ViewToken: "tok"}); u != "" {
+		t.Fatalf("expected empty URL when inactive, got %q", u)
+	}
+	u := buildDemoViewerURL("https://10.10.0.10:8443/", &DemoDirective{
+		Active:    true,
+		Stream:    "lw_sala1_abcd1234",
+		ViewToken: "vt-xyz",
+		StartedBy: "teacher1",
+	})
+	want := "https://10.10.0.10:8443/demo-viewer.html?by=teacher1&stream=lw_sala1_abcd1234&token=vt-xyz"
+	if u != want {
+		t.Fatalf("unexpected demo URL:\n got: %q\nwant: %q", u, want)
+	}
+}
+
+func TestNeedsSelfUpdate(t *testing.T) {
+	a := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	b := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	if needsSelfUpdate(a, a) {
+		t.Fatal("expected false when hashes match")
+	}
+	if !needsSelfUpdate(a, b) {
+		t.Fatal("expected true when hashes differ")
+	}
+	if needsSelfUpdate(a, "short") {
+		t.Fatal("expected false for invalid remote hash")
+	}
+}
