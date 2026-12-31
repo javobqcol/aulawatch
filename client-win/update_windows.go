@@ -43,7 +43,7 @@ func CheckAndApplySelfUpdate(api *APIClient, taskName string) bool {
 	}
 
 	cmdStr := fmt.Sprintf(
-		"timeout /t 2 >nul & move /Y \"%s\" \"%s\" && schtasks /run /tn \"%s\"",
+		"ping -n 3 127.0.0.1 >nul & move /Y \"%s\" \"%s\" && schtasks /run /tn \"%s\"",
 		tmpPath, exePath, taskName,
 	)
 	cmd := exec.Command("cmd.exe", "/c", cmdStr)
