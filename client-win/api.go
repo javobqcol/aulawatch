@@ -38,6 +38,14 @@ type RemoteDirective struct {
 	ViewOnly bool   `json:"view_only"`
 }
 
+type DemoDirective struct {
+	Active    bool   `json:"active"`
+	Stream    string `json:"stream"`
+	StartedBy string `json:"started_by"`
+	ViewToken string `json:"view_token"`
+	WhepPath  string `json:"whep_path"`
+}
+
 type PolicyResponse struct {
 	OK            bool                `json:"ok"`
 	Host          string              `json:"host"`
@@ -50,6 +58,7 @@ type PolicyResponse struct {
 	Poweroff      bool                `json:"poweroff"`
 	Focus         bool                `json:"focus"`
 	Remote        *RemoteDirective    `json:"remote,omitempty"`
+	Demo          *DemoDirective      `json:"demo,omitempty"`
 	Broadcast     *BroadcastDirective `json:"broadcast,omitempty"`
 	Logout        *LogoutDirective    `json:"logout,omitempty"`
 }

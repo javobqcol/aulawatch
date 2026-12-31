@@ -98,6 +98,9 @@ func runTick(api *APIClient, cfg Config, st *AgentState) {
 		}
 		SyncAttentionOverlay(mode == "attention", msgTitle(cfg.Lang, "attention"), attMsg)
 
+		// Teacher screen broadcast (WebRTC WHEP viewer in dedicated Edge/Chrome kiosk window)
+		SyncDemoViewer(cfg, pol.Demo)
+
 		// Exam Mode browser policies + USB lock + one-time browser close on -> exam
 		allowSig := strings.Join(pol.ExamAllowlist, "|")
 		if mode == "exam" {
