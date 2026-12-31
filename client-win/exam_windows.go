@@ -55,6 +55,7 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 			regDeleteKey(k + `\URLAllowlist`)
 		}
 		regAdd(usbKey, "Start", "REG_DWORD", "3")
+		setUSBDisksOffline(false)
 		return
 	}
 
@@ -91,6 +92,19 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 
 	// Block USB mass storage (requires admin/SYSTEM privilege; ignored silently if limited)
 	regAdd(usbKey, "Start", "REG_DWORD", "4")
+	setUSBDisksOffline(true)
+}
+
+func setUSBDisksOffline(offline bool) {
+	val := "$false"
+	if offline {
+		val = "$true"
+	}
+	script := fmt.Sprintf(
+		"Get-Disk -ErrorAction SilentlyContinue | Where-Object { $_.BusType -eq 'USB' -and -not $_.IsBoot -and -not $_.IsSystem } | Set-Disk -IsOffline %s -ErrorAction SilentlyContinue",
+		val,
+	)
+	_ = runHidden("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
 }
 
 // CloseBrowsersForExam closes open browsers once when transitioning into exam mode.
