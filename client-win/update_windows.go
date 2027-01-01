@@ -42,9 +42,11 @@ func CheckAndApplySelfUpdate(api *APIClient, taskName string) bool {
 		return false
 	}
 
+	// Kill all running instances (both system and session tasks in -SplitSystem mode)
+	// so Windows releases the executable file lock before move /Y, then restart both tasks.
 	cmdStr := fmt.Sprintf(
-		"ping -n 3 127.0.0.1 >nul & move /Y \"%s\" \"%s\" && schtasks /run /tn \"%s\"",
-		tmpPath, exePath, taskName,
+		"ping -n 2 127.0.0.1 >nul & taskkill /F /IM aulawatch-agent-win.exe >nul 2>&1 & ping -n 2 127.0.0.1 >nul & move /Y \"%s\" \"%s\" && (schtasks /run /tn \"AulaWatchSystemAgent\" >nul 2>&1 & schtasks /run /tn \"AulaWatchSessionAgent\" >nul 2>&1)",
+		tmpPath, exePath,
 	)
 	cmd := exec.Command("cmd.exe", "/c", cmdStr)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
