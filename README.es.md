@@ -142,9 +142,9 @@ El servidor aplica el aislamiento en cada endpoint (`403 Forbidden` para miniatu
 python3 -m unittest discover -s tests -v
 ```
 
-## Cliente Windows 10 / 11 (`client-win/` — Experimental)
+## Cliente Windows 10 / 11 (`client-win/`)
 
-> **Experimental:** El agente nativo de Windows funciona y está probado en Windows 10/11 (español), pero todavía se considera **experimental** (por ejemplo, cuentas de estudiante sin privilegios requerirán el futuro split de servicio `SYSTEM` para políticas `HKLM`/USB y aún no incluye auto-actualización).
+> **Listo para producción:** Agente nativo en Go sin dependencias (`aulawatch-agent-win.exe`, ~6.9 MB) verificado en vivo en Windows 10/11 con `-SplitSystem` (`AulaWatchSystemAgent` + `AulaWatchSessionAgent`), capturas en vivo y Focus HD, control remoto `win-mirror` + `SendInput`, telón de Atención, Modo Examen (`URLBlocklist` + `USBSTOR` + `Set-Disk -IsOffline`), Demo Broadcast WebRTC, `mute_speakers` vía CoreAudio/WASAPI y auto-actualización automática desde `:8443`.
 
 Un agente nativo en Go sin dependencias externas (~6.9 MB estático, `aulawatch-agent-win.exe`) da soporte a equipos Windows 10/11 unidos a AD:
 

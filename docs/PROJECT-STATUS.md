@@ -2,9 +2,9 @@
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
-- **Last updated:** 2026-12-31
-- **Active milestone:** **v2.5.0 (`main` `8badd20`) + `dev` full project rename to `aulawatch` & Windows USB offline exam mode** — Renamed project cleanly end-to-end from `labwatch` to `aulawatch` (code, systemd services, Contract v1 `*.d/` hooks, Windows Go agent, tests, man page, and READMEs) to avoid collision with `labwatch.dev`. Includes Windows `Set-Disk -IsOffline` exam mode USB disconnect/restore. **7/7 Go tests + Windows `.exe` build + 33/33 Python tests passing**.
-- **Next agreed milestone:** Test Windows `.exe` (`aulawatch-agent-win.exe` auto-update + `Set-Disk -IsOffline` in Exam Mode) on `V2-WIN10` and reinstall `aulawatch` on lab servers, then promote `dev → main`.
+- **Last updated:** 2027-01-01
+- **Active milestone:** **v2.5.6 (promoted to `main`)** — Full `aulawatch` branding (`AW` portal badge), mandatory SemVer patch-bump rule in `AGENTS.md`, Linux Demo Broadcast isolated browser profile fix (eliminates 5s respawn), Windows agent promoted out of Experimental: fixed hidden kiosk Demo window + CA import in `install.ps1`, startup self-heal of stale Exam Mode `URLBlocklist` + server-origin allowlist, reliable `:8443` self-update via transient `AulaWatchUpdater` task (`update.cmd`), and zero-dep Win32 CoreAudio/WASAPI `mute_speakers`. Verified live simultaneously on **Arch KDE Plasma 6** (`V2-ARCH`), **Arch GNOME Shell 51.2** (`V2-ARCH-GNOME`), and **Windows 10** (`V2-WIN10`). **33/33 Python + 7/7 Go tests passing**.
+- **Next agreed milestone:** Sync laptop lab (`aulawatch.git` remote + `dc01` migration), optional Linux `udisksctl unmount` on Exam Mode entry, and optional AulaWatch Standalone Mode (backlog).
 
 ---
 
@@ -21,7 +21,6 @@
 ## Future / Backlog
 
 - **AulaWatch Standalone Mode (optional no-AD mode):** Both Linux and Windows agents are already domain-agnostic (HTTPS `:8443` + `agent.token`). Add an optional standalone server mode with local teacher accounts + heartbeat-only host inventory (with stale-host TTL cleanup) so AulaWatch can also run in labs without Active Directory / `linux-ad-gpo`.
-- **Windows `mute_speakers`:** Implement CoreAudio/WASAPI speaker mute in `client-win/`.
 - **Linux Exam Mode USB unmount:** Optionally run `udisksctl unmount` when entering Exam Mode if a USB drive was already mounted beforehand.
 
 ---
