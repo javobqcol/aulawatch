@@ -93,11 +93,10 @@ func SyncDemoViewer(cfg Config, d *DemoDirective) {
 	if isEdge {
 		args = append(args, "--edge-kiosk-type=fullscreen")
 	}
-	if cfg.InsecureSkipVerify {
+	if cfg.InsecureSkipVerify || cfg.CACert != "" {
 		args = append(args, "--ignore-certificate-errors")
 	}
 	cmd := exec.Command(bin, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if err := cmd.Start(); err != nil {
 		logErr("demo viewer start: " + err.Error())
 		return

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,7 @@ type AgentState struct {
 	warnedLogoutID  string
 	doneLogoutID    string
 	prevMode        string
+	prevMute        bool
 	examSig         string
 	remoteTicketID  string
 	mirror          MirrorManager
@@ -122,23 +124,40 @@ func runTick(api *APIClient, cfg Config, st *AgentState, runMode string) {
 
 			// Teacher screen broadcast (WebRTC WHEP viewer in dedicated Edge/Chrome kiosk window)
 			SyncDemoViewer(cfg, pol.Demo)
+
+			// Speaker mute via CoreAudio/WASAPI (enforce while true so student cannot unmute;
+			// unmute once on transition true -> false).
+			if pol.MuteSpeakers {
+				if err := SetSystemSpeakerMute(true); err != nil {
+					logErr("mute_speakers(true): " + err.Error())
+				}
+				st.prevMute = true
+			} else if st.prevMute {
+				if err := SetSystemSpeakerMute(false); err != nil {
+					logErr("mute_speakers(false): " + err.Error())
+				}
+				st.prevMute = false
+			}
 		}
 
-		// Exam Mode browser policies + USB lock + one-time browser close on -> exam
-		allowSig := strings.Join(pol.ExamAllowlist, "|")
+		// Exam Mode browser policies + USB lock + one-time browser close on -> exam.
+		// Always allow the AulaWatch server origin so Demo Broadcast works even during Exam Mode.
+		effectiveAllow := append([]string(nil), pol.ExamAllowlist...)
+		if u, err := url.Parse(cfg.ServerURL); err == nil && u.Hostname() != "" {
+			effectiveAllow = append(effectiveAllow, u.Hostname())
+		}
+		allowSig := strings.Join(effectiveAllow, "|")
 		if mode == "exam" {
 			if st.prevMode != "exam" || st.examSig != allowSig {
-				if doMachine {
-					ApplyExamPolicies(true, pol.ExamAllowlist)
-				} else {
-					ApplyExamPolicies(true, pol.ExamAllowlist)
-				}
+				ApplyExamPolicies(true, effectiveAllow)
 				st.examSig = allowSig
 			}
 			if doUser && st.prevMode != "exam" {
 				CloseBrowsersForExam(msgTitle(cfg.Lang, "exam_title"), msgTitle(cfg.Lang, "exam_body"))
 			}
-		} else if st.prevMode == "exam" || st.examSig != "" {
+		} else if st.prevMode == "" || st.prevMode == "exam" || st.examSig != "" {
+			// Also self-heal on first poll after restart/update/reboot in case a previous
+			// Exam Mode left stale URLBlocklist or USBSTOR keys behind.
 			ApplyExamPolicies(false, nil)
 			st.examSig = ""
 		}

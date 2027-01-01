@@ -1,6 +1,6 @@
-# `aulawatch-agent-win` (Native Go Windows 10/11 Agent — Experimental)
+# `aulawatch-agent-win` (Native Go Windows 10/11 Agent)
 
-> **Status: Experimental.** Verified on Windows 10/11 (Spanish), including live FHD `win-mirror` + `SendInput`. Known limitations: non-admin student accounts cannot modify `HKLM`/USB policies without a future `SYSTEM` service split, and updates are manual or via `deploy-win.sh` (no auto-updater yet).
+> **Status: Production-ready.** Verified live on Windows 10/11 with `-SplitSystem` (`AulaWatchSystemAgent` + `AulaWatchSessionAgent`), live FHD `win-mirror` + `SendInput`, Attention overlay, Exam Mode (`URLBlocklist` + `USBSTOR` + `Set-Disk -IsOffline` + startup self-heal), WebRTC Demo Broadcast, CoreAudio/WASAPI `mute_speakers`, and automatic `:8443` self-update via `AulaWatchUpdater`.
 
 Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single **~6.9 MB** static executable (`aulawatch-agent-win.exe`).
 

@@ -19,6 +19,7 @@
 4. **Single unified HTTPS port (`:8443`):** Serve both the Teacher Portal (`/`) and agent API (`/api/v1/*`) on HTTPS `:8443`, reusing the domain CA (`/etc/linux-ad-gpo/pki/ca.pem`) when present.
 5. **Agreement before big changes & Git continuity:** Align with the maintainer before starting a new milestone, and always update [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) before finishing a session.
 6. **i18n by default:** English (`en`) default + complete Spanish (`es`) translations.
+7. **Always bump SemVer on code changes:** Every code change to `server/`, `client/`, or `client-win/` MUST bump `PATCH` (`X.Y.Z+1`) in `server/app/__init__.py` (`AULAWATCH_VERSION`), `client/agent/__init__.py` (`AGENT_VERSION`), and/or `client-win/config.go` (`AgentVersion`) so the portal and auto-updater always distinguish outdated vs updated hosts. Bump `MINOR` (`X.Y+1.0`) for notable features/milestones and `MAJOR` only for breaking changes.
 
 ## Key References
 
