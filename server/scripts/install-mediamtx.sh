@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Installs or rolls back pinned MediaMTX (MIT) for LabWatch Demo Mode (1-to-N WebRTC relay).
+# Installs or rolls back pinned MediaMTX (MIT) for AulaWatch Demo Mode (1-to-N WebRTC relay).
 # Never auto-updates in production mid-class; upgrades are explicit with .bak rollback.
 #
 # Usage:
@@ -15,8 +15,8 @@ MEDIAMTX_SHA256="${MEDIAMTX_SHA256:-}"
 
 BIN_PATH="/usr/local/bin/mediamtx"
 BAK_PATH="/usr/local/bin/mediamtx.bak"
-CONF_PATH="/etc/labwatch/mediamtx.yml"
-UNIT_PATH="/etc/systemd/system/labwatch-mediamtx.service"
+CONF_PATH="/etc/aulawatch/mediamtx.yml"
+UNIT_PATH="/etc/systemd/system/aulawatch-mediamtx.service"
 
 ACTION="${1:-install}"
 
@@ -27,7 +27,7 @@ case "$ACTION" in
     else
       echo "installed: no"
     fi
-    if systemctl is-active --quiet labwatch-mediamtx.service 2>/dev/null; then
+    if systemctl is-active --quiet aulawatch-mediamtx.service 2>/dev/null; then
       echo "service: active"
     else
       echo "service: inactive"
@@ -40,7 +40,7 @@ case "$ACTION" in
       exit 1
     fi
     install -m 0755 -o root -g root "$BAK_PATH" "$BIN_PATH"
-    systemctl restart labwatch-mediamtx.service || true
+    systemctl restart aulawatch-mediamtx.service || true
     echo "Rolled back ${BIN_PATH} from ${BAK_PATH}"
     exit 0
     ;;
@@ -97,10 +97,10 @@ if [ -x "$BIN_PATH" ]; then
 fi
 install -m 0755 -o root -g root "${TMPDIR}/mediamtx" "$BIN_PATH"
 
-install -d -m 0750 -o root -g labwatch /etc/labwatch
+install -d -m 0750 -o root -g aulawatch /etc/aulawatch
 cat > "$CONF_PATH" << 'EOF_MTX'
-# Managed by LabWatch install-mediamtx.sh (Demo Mode relay)
-# Signaling binds to loopback ONLY; labwatch-server (:8443) authenticates & proxies WHIP/WHEP.
+# Managed by AulaWatch install-mediamtx.sh (Demo Mode relay)
+# Signaling binds to loopback ONLY; aulawatch-server (:8443) authenticates & proxies WHIP/WHEP.
 logLevel: warn
 api: no
 metrics: no
@@ -124,20 +124,20 @@ paths:
   all_others:
     source: publisher
 EOF_MTX
-chown root:labwatch "$CONF_PATH"
+chown root:aulawatch "$CONF_PATH"
 chmod 0640 "$CONF_PATH"
 
 cat > "$UNIT_PATH" << 'EOF_UNIT'
 [Unit]
-Description=LabWatch MediaMTX Relay (Demo Mode WebRTC WHIP/WHEP)
+Description=AulaWatch MediaMTX Relay (Demo Mode WebRTC WHIP/WHEP)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=labwatch
-Group=labwatch
-ExecStart=/usr/local/bin/mediamtx /etc/labwatch/mediamtx.yml
+User=aulawatch
+Group=aulawatch
+ExecStart=/usr/local/bin/mediamtx /etc/aulawatch/mediamtx.yml
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
@@ -151,5 +151,5 @@ WantedBy=multi-user.target
 EOF_UNIT
 
 systemctl daemon-reload
-systemctl enable --now labwatch-mediamtx.service
-echo "Installed MediaMTX ${MEDIAMTX_VERSION} and started labwatch-mediamtx.service"
+systemctl enable --now aulawatch-mediamtx.service
+echo "Installed MediaMTX ${MEDIAMTX_VERSION} and started aulawatch-mediamtx.service"

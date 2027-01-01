@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""HTTPS client for labwatch-server (:8443) agent endpoints."""
+"""HTTPS client for aulawatch-server (:8443) agent endpoints."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 from .config import ClientConfig
 
 
-class LabwatchApiClient:
+class AulawatchApiClient:
     def __init__(self, config: ClientConfig) -> None:
         self.config = config
 
@@ -36,7 +36,7 @@ class LabwatchApiClient:
         hdrs = dict(extra or {})
         tok = self._read_token()
         if tok:
-            hdrs["X-Labwatch-Token"] = tok
+            hdrs["X-Aulawatch-Token"] = tok
         return hdrs
 
     def fetch_policy(self, host: str, *, timeout: float = 3.0) -> dict[str, Any] | None:
@@ -69,7 +69,7 @@ class LabwatchApiClient:
             req = Request(
                 url,
                 data=jpeg_bytes,
-                headers=self._headers({"Content-Type": "image/jpeg", "X-Labwatch-Host": host}),
+                headers=self._headers({"Content-Type": "image/jpeg", "X-Aulawatch-Host": host}),
                 method="POST",
             )
             with urlopen(req, timeout=timeout, context=self._ssl_ctx(url)) as resp:

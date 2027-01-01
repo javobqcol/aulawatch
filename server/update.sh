@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Safe in-place updater for an already-installed labwatch server.
-# Updates /opt/labwatch/{server,client}, regenerates the Contract v1 manifest,
-# and restarts labwatch-server — WITHOUT touching server.conf, tokens, rooms.json,
+# Safe in-place updater for an already-installed aulawatch server.
+# Updates /opt/aulawatch/{server,client}, regenerates the Contract v1 manifest,
+# and restarts aulawatch-server — WITHOUT touching server.conf, tokens, rooms.json,
 # PKI certificates, MediaMTX, or guacd.
 
 set -euo pipefail
@@ -15,9 +15,9 @@ usage() {
     cat << 'EOF_USAGE'
 Usage: sudo ./server/update.sh [--pull]
 
-Sync the current git checkout of labwatch into /opt/labwatch, refresh
-/etc/linux-ad-gpo/extensions.d/labwatch.json (preserving URLs), and restart
-labwatch-server.
+Sync the current git checkout of aulawatch into /opt/aulawatch, refresh
+/etc/linux-ad-gpo/extensions.d/aulawatch.json (preserving URLs), and restart
+aulawatch-server.
 
 Options:
   --pull     Run `git pull --ff-only` before applying the update
@@ -40,41 +40,41 @@ if [ "$DO_PULL" = "1" ]; then
     git -C "$REPO_DIR" pull --ff-only
 fi
 
-echo "==> Updating /opt/labwatch/server/..."
-install -d -m 0755 /opt/labwatch/server
-rm -rf /opt/labwatch/server/app /opt/labwatch/server/portal /opt/labwatch/server/scripts
-cp -a "${SERVER_DIR}/app" /opt/labwatch/server/app
-cp -a "${SERVER_DIR}/portal" /opt/labwatch/server/portal
+echo "==> Updating /opt/aulawatch/server/..."
+install -d -m 0755 /opt/aulawatch/server
+rm -rf /opt/aulawatch/server/app /opt/aulawatch/server/portal /opt/aulawatch/server/scripts
+cp -a "${SERVER_DIR}/app" /opt/aulawatch/server/app
+cp -a "${SERVER_DIR}/portal" /opt/aulawatch/server/portal
 if [ -d "${SERVER_DIR}/scripts" ]; then
-    cp -a "${SERVER_DIR}/scripts" /opt/labwatch/server/scripts
-    chmod 0755 /opt/labwatch/server/scripts/*.sh 2>/dev/null || true
+    cp -a "${SERVER_DIR}/scripts" /opt/aulawatch/server/scripts
+    chmod 0755 /opt/aulawatch/server/scripts/*.sh 2>/dev/null || true
 fi
-[ -f "${SERVER_DIR}/uninstall.sh" ] && install -m 0755 -o root -g root "${SERVER_DIR}/uninstall.sh" /opt/labwatch/server/uninstall.sh
-chown -R root:root /opt/labwatch/server
-chmod -R a+rX /opt/labwatch/server
+[ -f "${SERVER_DIR}/uninstall.sh" ] && install -m 0755 -o root -g root "${SERVER_DIR}/uninstall.sh" /opt/aulawatch/server/uninstall.sh
+chown -R root:root /opt/aulawatch/server
+chmod -R a+rX /opt/aulawatch/server
 
-echo "==> Updating /opt/labwatch/client/ (root:root for Cockpit client-deploy)..."
+echo "==> Updating /opt/aulawatch/client/ (root:root for Cockpit client-deploy)..."
 if [ -f "${REPO_DIR}/client/deploy.sh" ]; then
-    rm -rf /opt/labwatch/client/lib /opt/labwatch/client/agent
-    install -d -m 0755 /opt/labwatch/client/lib /opt/labwatch/client/agent
-    install -m 0755 -o root -g root "${REPO_DIR}/client/deploy.sh" /opt/labwatch/client/deploy.sh
-    [ -f "${REPO_DIR}/client/uninstall.sh" ] && install -m 0755 -o root -g root "${REPO_DIR}/client/uninstall.sh" /opt/labwatch/client/uninstall.sh
-    cp -a "${REPO_DIR}/client/lib/." /opt/labwatch/client/lib/
-    cp -a "${REPO_DIR}/client/agent/." /opt/labwatch/client/agent/
-    chown -R root:root /opt/labwatch/client
-    chmod -R a+rX /opt/labwatch/client
+    rm -rf /opt/aulawatch/client/lib /opt/aulawatch/client/agent
+    install -d -m 0755 /opt/aulawatch/client/lib /opt/aulawatch/client/agent
+    install -m 0755 -o root -g root "${REPO_DIR}/client/deploy.sh" /opt/aulawatch/client/deploy.sh
+    [ -f "${REPO_DIR}/client/uninstall.sh" ] && install -m 0755 -o root -g root "${REPO_DIR}/client/uninstall.sh" /opt/aulawatch/client/uninstall.sh
+    cp -a "${REPO_DIR}/client/lib/." /opt/aulawatch/client/lib/
+    cp -a "${REPO_DIR}/client/agent/." /opt/aulawatch/client/agent/
+    chown -R root:root /opt/aulawatch/client
+    chmod -R a+rX /opt/aulawatch/client
 fi
 
-if [ -f "${REPO_DIR}/docs/man/labwatch.8" ]; then
+if [ -f "${REPO_DIR}/docs/man/aulawatch.8" ]; then
     install -d -m 0755 /usr/local/share/man/man8
-    install -m 0644 -o root -g root "${REPO_DIR}/docs/man/labwatch.8" /usr/local/share/man/man8/labwatch.8
+    install -m 0644 -o root -g root "${REPO_DIR}/docs/man/aulawatch.8" /usr/local/share/man/man8/aulawatch.8
     if command -v mandb >/dev/null 2>&1; then
         mandb -q /usr/local/share/man >/dev/null 2>&1 || true
     fi
 fi
 
 # Refresh Contract v1 extension manifest (preserving existing ui_url / health_url)
-MANIFEST_PATH="/etc/linux-ad-gpo/extensions.d/labwatch.json"
+MANIFEST_PATH="/etc/linux-ad-gpo/extensions.d/aulawatch.json"
 if [ -f "$MANIFEST_PATH" ]; then
     echo "==> Refreshing ${MANIFEST_PATH}..."
     read -r UI_URL HEALTH_URL < <(python3 -c '
@@ -85,34 +85,34 @@ print(d.get("ui_url", ""), d.get("health_url", ""))
     if [ -n "${UI_URL:-}" ]; then
         ARGS=(--ui-url "$UI_URL" --out "$MANIFEST_PATH")
         [ -n "${HEALTH_URL:-}" ] && ARGS+=(--health-url "$HEALTH_URL")
-        PYTHONPATH=/opt/labwatch/server python3 -m app.manifest "${ARGS[@]}"
+        PYTHONPATH=/opt/aulawatch/server python3 -m app.manifest "${ARGS[@]}"
         chown root:root "$MANIFEST_PATH"
         chmod 0644 "$MANIFEST_PATH"
     fi
 fi
 
-# Register Contract v1 DC backup include list so linux-ad-gpo-backup captures LabWatch state
+# Register Contract v1 DC backup include list so linux-ad-gpo-backup captures AulaWatch state
 if [ -d /etc/linux-ad-gpo ]; then
     install -d -m 0755 /etc/linux-ad-gpo/backup-include.d
-    printf '/etc/labwatch\n/var/lib/labwatch\n' > /etc/linux-ad-gpo/backup-include.d/labwatch.list
-    chmod 0644 /etc/linux-ad-gpo/backup-include.d/labwatch.list
+    printf '/etc/aulawatch\n/var/lib/aulawatch\n' > /etc/linux-ad-gpo/backup-include.d/aulawatch.list
+    chmod 0644 /etc/linux-ad-gpo/backup-include.d/aulawatch.list
 fi
 
-# Ensure service user can atomically update rooms.json inside /etc/labwatch
-if [ -d /etc/labwatch ] && getent group labwatch >/dev/null 2>&1; then
-    chown root:labwatch /etc/labwatch
-    chmod 0770 /etc/labwatch
+# Ensure service user can atomically update rooms.json inside /etc/aulawatch
+if [ -d /etc/aulawatch ] && getent group aulawatch >/dev/null 2>&1; then
+    chown root:aulawatch /etc/aulawatch
+    chmod 0770 /etc/aulawatch
 fi
 
-echo "==> Restarting labwatch-server.service..."
-systemctl restart labwatch-server.service
+echo "==> Restarting aulawatch-server.service..."
+systemctl restart aulawatch-server.service
 
-LABWATCH_PORT="8443"
-if [ -r /etc/labwatch/server.conf ]; then
-    _lw_port=$(awk -F= '/^LABWATCH_PORT=/{gsub(/"/,"",$2); print $2; exit}' /etc/labwatch/server.conf 2>/dev/null || true)
-    [ -n "$_lw_port" ] && LABWATCH_PORT="$_lw_port"
+AULAWATCH_PORT="8443"
+if [ -r /etc/aulawatch/server.conf ]; then
+    _lw_port=$(awk -F= '/^AULAWATCH_PORT=/{gsub(/"/,"",$2); print $2; exit}' /etc/aulawatch/server.conf 2>/dev/null || true)
+    [ -n "$_lw_port" ] && AULAWATCH_PORT="$_lw_port"
 fi
 sleep 1
 echo "==> Health check:"
-curl -sk --max-time 5 "https://127.0.0.1:${LABWATCH_PORT}/api/v1/health" && echo ""
+curl -sk --max-time 5 "https://127.0.0.1:${AULAWATCH_PORT}/api/v1/health" && echo ""
 echo "✔ Update complete. Hard-refresh the Teacher Portal (Ctrl+Shift+R) if open."

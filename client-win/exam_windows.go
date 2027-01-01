@@ -122,11 +122,11 @@ func CloseBrowsersForExam(title, body string) {
 // enables Windows Terminal Services, and opens TCP 3389 with a language-independent firewall rule.
 func SyncRemoteRDP(active bool, username, password string) {
 	if username == "" {
-		username = "labwatch"
+		username = "aulawatch"
 	}
 	if !active {
 		_ = runHidden("net", "user", username, "/delete")
-		_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
+		_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=AulaWatch RDP")
 		return
 	}
 	// Enable RDP on :3389 and ensure TermService is running (requires admin/SYSTEM)
@@ -135,8 +135,8 @@ func SyncRemoteRDP(active bool, username, password string) {
 	_ = runHidden("sc", "config", "TermService", "start=", "auto")
 	_ = runHidden("sc", "start", "TermService")
 	// Language-independent firewall rule (works on EN/ES/any Windows locale)
-	_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
-	_ = runHidden("netsh", "advfirewall", "firewall", "add", "rule", "name=LabWatch RDP", "dir=in", "action=allow", "protocol=TCP", "localport=3389")
+	_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=AulaWatch RDP")
+	_ = runHidden("netsh", "advfirewall", "firewall", "add", "rule", "name=AulaWatch RDP", "dir=in", "action=allow", "protocol=TCP", "localport=3389")
 	if password != "" {
 		_ = runHidden("net", "user", username, password, "/add", "/yes")
 		_ = runHidden("net", "user", username, password)

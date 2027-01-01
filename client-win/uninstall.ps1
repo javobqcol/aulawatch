@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 $ErrorActionPreference = "SilentlyContinue"
-$TaskName = "LabWatchSessionAgent"
-$InstallDir = "$env:ProgramData\LabWatch"
+$TaskName = "AulaWatchSessionAgent"
+$InstallDir = "$env:ProgramData\AulaWatch"
 
 Stop-ScheduledTask -TaskName $TaskName
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-Get-Process -Name "labwatch-agent-win" | Stop-Process -Force
+Get-Process -Name "aulawatch-agent-win" | Stop-Process -Force
 Remove-Item -Recurse -Force -Path $InstallDir
-Write-Host "OK: LabWatch Windows Agent removed." -ForegroundColor Green
+Write-Host "OK: AulaWatch Windows Agent removed." -ForegroundColor Green

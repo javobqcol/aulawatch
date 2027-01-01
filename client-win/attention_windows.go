@@ -183,7 +183,7 @@ func SyncAttentionOverlay(active bool, title, message string) {
 		defer runtime.UnlockOSThread()
 
 		hInst, _, _ := procGetModuleHandle.Call(0)
-		clsName, _ := syscall.UTF16PtrFromString("LabWatchAttentionWnd")
+		clsName, _ := syscall.UTF16PtrFromString("AulaWatchAttentionWnd")
 		globalAttention.regOnce.Do(func() {
 			wc := wndClassExW{
 				cbSize:        uint32(unsafe.Sizeof(wndClassExW{})),

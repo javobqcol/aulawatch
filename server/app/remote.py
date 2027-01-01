@@ -177,7 +177,7 @@ class RemoteSessionManager:
                 created_at=now,
                 expires_at=now + ttl,
                 protocol=proto,
-                username="labwatch" if proto == "rdp" else "",
+                username="aulawatch" if proto == "rdp" else "",
             )
             self._sessions[h_up] = sess
             return sess

@@ -119,7 +119,7 @@ func (a *APIClient) doJSON(method, path string, body any, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("X-Labwatch-Token", a.cfg.Token)
+	req.Header.Set("X-Aulawatch-Token", a.cfg.Token)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -174,7 +174,7 @@ func (a *APIClient) DownloadWinBinary(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Labwatch-Token", a.cfg.Token)
+	req.Header.Set("X-Aulawatch-Token", a.cfg.Token)
 	resp, err := a.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -192,8 +192,8 @@ func (a *APIClient) UploadScreen(jpegBytes []byte) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("X-Labwatch-Token", a.cfg.Token)
-	req.Header.Set("X-Labwatch-Host", a.cfg.Hostname)
+	req.Header.Set("X-Aulawatch-Token", a.cfg.Token)
+	req.Header.Set("X-Aulawatch-Host", a.cfg.Hostname)
 	req.Header.Set("Content-Type", "image/jpeg")
 	resp, err := a.client.Do(req)
 	if err != nil {

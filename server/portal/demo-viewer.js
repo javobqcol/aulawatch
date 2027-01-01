@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Minimal fullscreen WHEP viewer for LabWatch Demo Mode (MediaMTX relay via :8443). */
+/* Minimal fullscreen WHEP viewer for AulaWatch Demo Mode (MediaMTX relay via :8443). */
 (function () {
   "use strict";
   const params = new URLSearchParams(window.location.search);
@@ -10,7 +10,7 @@
   const statusEl = document.getElementById("demo_status");
   const badgeEl = document.getElementById("demo_badge");
 
-  if (by) badgeEl.textContent = `LabWatch · ${by}`;
+  if (by) badgeEl.textContent = `AulaWatch · ${by}`;
   if (!stream || !token) {
     statusEl.textContent = "Missing stream parameters.";
     return;

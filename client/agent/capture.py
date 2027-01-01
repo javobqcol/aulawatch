@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Wayland/X11 screen capture helper for labwatch user session agent."""
+"""Wayland/X11 screen capture helper for aulawatch user session agent."""
 
 from __future__ import annotations
 
@@ -46,16 +46,16 @@ def _resize_jpeg_if_available(src_path: Path, max_width: int, quality: int) -> b
 
 
 def _capture_gnome_dbus(out_png: Path) -> bool:
-    """Capture GNOME Wayland desktop via session-bus-only labwatch-capture@labwatch extension."""
+    """Capture GNOME Wayland desktop via session-bus-only aulawatch-capture@aulawatch extension."""
     gdbus = shutil.which("gdbus")
     if not gdbus:
         return False
     res = subprocess.run(
         [
             gdbus, "call", "--session",
-            "--dest", "org.labwatch.Capture",
-            "--object-path", "/org/labwatch/Capture",
-            "--method", "org.labwatch.Capture.Screenshot",
+            "--dest", "org.aulawatch.Capture",
+            "--object-path", "/org/aulawatch/Capture",
+            "--method", "org.aulawatch.Capture.Screenshot",
             str(out_png),
         ],
         capture_output=True, text=True, timeout=5, check=False,

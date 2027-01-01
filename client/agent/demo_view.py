@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""On-demand fullscreen kiosk browser launcher for LabWatch Demo Mode (WHEP viewer)."""
+"""On-demand fullscreen kiosk browser launcher for AulaWatch Demo Mode (WHEP viewer)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
-DEMO_DIRECTIVE_FILE = "labwatch-demo.json"
-DEMO_UNIT = "labwatch-demo.service"
+DEMO_DIRECTIVE_FILE = "aulawatch-demo.json"
+DEMO_UNIT = "aulawatch-demo.service"
 
 CHROMIUM_BINS: tuple[str, ...] = (
     "chromium",

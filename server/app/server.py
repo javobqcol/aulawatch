@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unified HTTPS (:8443) server for labwatch Teacher Portal and workstation agent API."""
+"""Unified HTTPS (:8443) server for aulawatch Teacher Portal and workstation agent API."""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import CONTRACT_VERSION, LABWATCH_VERSION
+from . import CONTRACT_VERSION, AULAWATCH_VERSION
 from .auth_ad import ADAuthenticator
 from .config import (
-    LabwatchConfig,
+    AulawatchConfig,
     load_access_groups_override,
     sanitize_group_list,
     save_access_groups_override,
@@ -70,12 +70,12 @@ class AuditLogger:
             pass
 
 
-class LabwatchContext:
+class AulawatchContext:
     """Shared dependencies for all HTTP request handler threads."""
 
     def __init__(
         self,
-        config: LabwatchConfig,
+        config: AulawatchConfig,
         *,
         core_client: CoreContractClient | None = None,
         rooms: RoomManager | None = None,
@@ -353,16 +353,16 @@ class LabwatchContext:
         return {**room, "hosts": hosts_out, "demo": self.demo.get_room_state(room["id"]), "logout_pending": lo_view}
 
 
-class LabwatchHTTPServer(ThreadingHTTPServer):
+class AulawatchHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
-    def __init__(self, server_address: tuple[str, int], ctx: LabwatchContext) -> None:
+    def __init__(self, server_address: tuple[str, int], ctx: AulawatchContext) -> None:
         self.ctx = ctx
-        super().__init__(server_address, LabwatchRequestHandler)
+        super().__init__(server_address, AulawatchRequestHandler)
 
 
-class LabwatchRequestHandler(BaseHTTPRequestHandler):
-    server: LabwatchHTTPServer
+class AulawatchRequestHandler(BaseHTTPRequestHandler):
+    server: AulawatchHTTPServer
 
     def log_message(self, fmt: str, *args: Any) -> None:
         return
@@ -434,7 +434,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         return sess
 
     def _require_agent(self) -> bool:
-        tok = self.headers.get("X-Labwatch-Token") or self.headers.get("X-API-Token") or ""
+        tok = self.headers.get("X-Aulawatch-Token") or self.headers.get("X-API-Token") or ""
         if not self.server.ctx.verify_agent_token(tok):
             self._send_json({"ok": False, "error": "invalid_agent_token"}, 401)
             return False
@@ -562,7 +562,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
                     sock,
                     hostname=remote_sess.host_ip,
                     port=remote_sess.port,
-                    username=remote_sess.username or "labwatch",
+                    username=remote_sess.username or "aulawatch",
                     password=remote_sess.password,
                     view_only=remote_sess.view_only,
                     wait_sec=max(2.0, min(6.0, deadline - time.time())),
@@ -694,8 +694,8 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/v1/health":
             self._send_json({
                 "ok": True,
-                "service": "labwatch",
-                "version": LABWATCH_VERSION,
+                "service": "aulawatch",
+                "version": AULAWATCH_VERSION,
                 "contract_version": CONTRACT_VERSION,
                 "domain": ctx.config.domain,
                 "org_name": ctx.config.org_name,
@@ -746,7 +746,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/v1/agent/win/latest":
             if not self._require_agent():
                 return
-            exe = Path("/opt/labwatch/client-win/dist/labwatch-agent-win.exe")
+            exe = Path("/opt/aulawatch/client-win/dist/aulawatch-agent-win.exe")
             if not exe.is_file():
                 self._send_json({"ok": False, "available": False}, 404)
                 return
@@ -764,7 +764,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/v1/agent/win/download":
             if not self._require_agent():
                 return
-            exe = Path("/opt/labwatch/client-win/dist/labwatch-agent-win.exe")
+            exe = Path("/opt/aulawatch/client-win/dist/aulawatch-agent-win.exe")
             if not exe.is_file():
                 self._send_json({"ok": False, "error": "not_found"}, 404)
                 return
@@ -773,7 +773,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(raw)))
-            self.send_header("X-Labwatch-SHA256", sha)
+            self.send_header("X-Aulawatch-SHA256", sha)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(raw)
@@ -840,7 +840,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
 
         # Agent outbound mirror WebSocket: /api/v1/agent/mirror/ws?host=<HOST>&ticket=<ID>
         if path == "/api/v1/agent/mirror/ws":
-            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Labwatch-Host") or "")
+            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Aulawatch-Host") or "")
             ticket_id = qs.get("ticket", [""])[0]
             if not host or not ticket_id:
                 self._send_json({"ok": False, "error": "invalid_host_or_ticket"}, 400)
@@ -1008,7 +1008,7 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/v1/agent/screen":
             if not self._require_agent():
                 return
-            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Labwatch-Host", ""))
+            host = sanitize_host(qs.get("host", [""])[0] or self.headers.get("X-Aulawatch-Host", ""))
             if not host:
                 self._send_json({"ok": False, "error": "missing_host"}, 400)
                 return
@@ -1342,8 +1342,8 @@ class LabwatchRequestHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": False, "error": "not_found"}, 404)
 
 
-def create_server(config: LabwatchConfig, ctx: LabwatchContext | None = None) -> LabwatchHTTPServer:
-    srv = LabwatchHTTPServer((config.bind_host, config.port), ctx or LabwatchContext(config))
+def create_server(config: AulawatchConfig, ctx: AulawatchContext | None = None) -> AulawatchHTTPServer:
+    srv = AulawatchHTTPServer((config.bind_host, config.port), ctx or AulawatchContext(config))
     if config.tls_enabled:
         ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -1353,13 +1353,13 @@ def create_server(config: LabwatchConfig, ctx: LabwatchContext | None = None) ->
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="labwatch unified HTTPS Teacher Portal & Agent API server")
-    parser.add_argument("--config", default=None, help="Path to /etc/labwatch/server.conf")
+    parser = argparse.ArgumentParser(description="aulawatch unified HTTPS Teacher Portal & Agent API server")
+    parser.add_argument("--config", default=None, help="Path to /etc/aulawatch/server.conf")
     args = parser.parse_args()
-    cfg = LabwatchConfig.from_files(args.config)
+    cfg = AulawatchConfig.from_files(args.config)
     srv = create_server(cfg)
     proto = "https" if cfg.tls_enabled else "http"
-    print(f"labwatch-server v{LABWATCH_VERSION} listening on {proto}://{cfg.bind_host}:{cfg.port}", flush=True)
+    print(f"aulawatch-server v{AULAWATCH_VERSION} listening on {proto}://{cfg.bind_host}:{cfg.port}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

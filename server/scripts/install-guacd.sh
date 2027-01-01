@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installs or removes pinned Apache Guacamole guacd (via rootless-friendly podman, loopback ONLY)
-# for universal RDP remote control in LabWatch v2.3+.
+# for universal RDP remote control in AulaWatch v2.3+.
 #
 # Usage:
 #   sudo bash install-guacd.sh              # install podman + pull pinned guacd + start unit
@@ -11,8 +11,8 @@ set -euo pipefail
 
 GUACD_VERSION="${GUACD_VERSION:-1.6.0}"
 GUACD_IMAGE="docker.io/guacamole/guacd:${GUACD_VERSION}"
-UNIT_PATH="/etc/systemd/system/labwatch-guacd.service"
-CONTAINER_NAME="labwatch-guacd"
+UNIT_PATH="/etc/systemd/system/aulawatch-guacd.service"
+CONTAINER_NAME="aulawatch-guacd"
 LISTEN_HOST="127.0.0.1"
 LISTEN_PORT="${GUACD_PORT:-4822}"
 
@@ -20,7 +20,7 @@ ACTION="${1:-install}"
 
 case "$ACTION" in
   --check)
-    if systemctl is-active --quiet labwatch-guacd.service 2>/dev/null; then
+    if systemctl is-active --quiet aulawatch-guacd.service 2>/dev/null; then
       echo "service: active"
     else
       echo "service: inactive"
@@ -38,13 +38,13 @@ case "$ACTION" in
     exit 0
     ;;
   --uninstall)
-    systemctl disable --now labwatch-guacd.service 2>/dev/null || true
+    systemctl disable --now aulawatch-guacd.service 2>/dev/null || true
     rm -f "$UNIT_PATH"
     systemctl daemon-reload
     if command -v podman >/dev/null 2>&1; then
       podman rm -f "$CONTAINER_NAME" 2>/dev/null || true
     fi
-    echo "Removed labwatch-guacd.service"
+    echo "Removed aulawatch-guacd.service"
     exit 0
     ;;
   install)
@@ -71,7 +71,7 @@ podman pull "$GUACD_IMAGE"
 
 cat > "$UNIT_PATH" << EOF_UNIT
 [Unit]
-Description=LabWatch Apache Guacamole guacd (RDP relay, loopback only)
+Description=AulaWatch Apache Guacamole guacd (RDP relay, loopback only)
 After=network-online.target
 Wants=network-online.target
 
@@ -92,7 +92,7 @@ WantedBy=multi-user.target
 EOF_UNIT
 
 systemctl daemon-reload
-systemctl enable --now labwatch-guacd.service
+systemctl enable --now aulawatch-guacd.service
 sleep 2
 "$0" --check
 echo "Installed ${GUACD_IMAGE} on ${LISTEN_HOST}:${LISTEN_PORT}"

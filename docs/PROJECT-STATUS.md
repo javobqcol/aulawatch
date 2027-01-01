@@ -1,10 +1,10 @@
-# Project Status — `labwatch`
+# Project Status — `aulawatch`
 
 > **Purpose:** Single source of truth for resuming work seamlessly across machines (desktop ↔ laptop). Update this file at the end of every milestone or session.
 
 - **Last updated:** 2026-12-31
-- **Active milestone:** **v2.4.0 (`main` `f7669a4`) + `dev` complete Windows agent & CI** — Added **Demo Broadcast receiving** (`pol.Demo` in isolated Edge/Chrome kiosk window), **auto-update from `:8443`** (`/api/v1/agent/win/{latest,download}` with strict SHA-256 verification), **`-mode all|system|session` split** (`install.ps1 -SplitSystem` for non-admin student accounts), **GitHub Actions CI** (`dev` + `main` + Go Windows cross-compile), and **`tools/smoke-test.sh`**. **7/7 Go tests + 33/33 Python tests passing** (`6.9M` static `.exe`).
-- **Next agreed milestone:** When lab VMs are up, deploy `server.py` + `labwatch-agent-win.exe` to `v2-dc01`, run `./tools/smoke-test.sh --server 10.10.0.10 --win 10.10.0.115`, test Demo Broadcast + auto-update + `-SplitSystem` on `V2-WIN10`, then promote `dev → main`.
+- **Active milestone:** **v2.5.0 (`main` `8badd20`) + `dev` full project rename to `aulawatch` & Windows USB offline exam mode** — Renamed project cleanly end-to-end from `labwatch` to `aulawatch` (code, systemd services, Contract v1 `*.d/` hooks, Windows Go agent, tests, man page, and READMEs) to avoid collision with `labwatch.dev`. Includes Windows `Set-Disk -IsOffline` exam mode USB disconnect/restore. **7/7 Go tests + Windows `.exe` build + 33/33 Python tests passing**.
+- **Next agreed milestone:** Test Windows `.exe` (`aulawatch-agent-win.exe` auto-update + `Set-Disk -IsOffline` in Exam Mode) on `V2-WIN10` and reinstall `aulawatch` on lab servers, then promote `dev → main`.
 
 ---
 
@@ -13,8 +13,8 @@
 | Milestone | Scope | Status |
 |---|---|---|
 | **Hito 0** | Governance, Git continuity (`AGENTS.md`, `PROJECT-STATUS.md`), `ARCHITECTURE.md`, `LICENSE`, starter CI | **Done** (`be4da84`) |
-| **Hito 4** | `server/`: Unified HTTPS `:8443` server (`labwatch-server`), `core_client.py` (Contract v1), Multi-Room isolation (`rooms.json` by OU/prefix/all), direct AD LDAPS/StartTLS Teacher Portal (EN/ES), RAM `tmpfs` screens, WoL, AD-confirmed poweroff, Debian 13 installer (`server/install.sh`), tests | **Done** (`4e4a833`, live on `v2-dc01`) |
-| **Hito 5** | `client/`: Multi-distro `deploy.sh` + modular `client/agent/` wired into all 5 `linux-ad-gpo` `*.d/` hooks (XDG layer, Chrome/Brave/Edge/Firefox, `konsole.labwatch`, Polkit USB, `inventory.d/labwatch.json`), Focus Turbo-FPS wide HD zoom, 2/3/4/5 column selector, checkbox multi-select batch actions, SVG icon buttons, safe opt-in `apply-classroom-preset.sh` + bilingual `README` v2.0.0 + tests | **Done** (verified live 4/4 distros + 8/8 tests) |
+| **Hito 4** | `server/`: Unified HTTPS `:8443` server (`aulawatch-server`), `core_client.py` (Contract v1), Multi-Room isolation (`rooms.json` by OU/prefix/all), direct AD LDAPS/StartTLS Teacher Portal (EN/ES), RAM `tmpfs` screens, WoL, AD-confirmed poweroff, Debian 13 installer (`server/install.sh`), tests | **Done** (`4e4a833`, live on `v2-dc01`) |
+| **Hito 5** | `client/`: Multi-distro `deploy.sh` + modular `client/agent/` wired into all 5 `linux-ad-gpo` `*.d/` hooks (XDG layer, Chrome/Brave/Edge/Firefox, `konsole.aulawatch`, Polkit USB, `inventory.d/aulawatch.json`), Focus Turbo-FPS wide HD zoom, 2/3/4/5 column selector, checkbox multi-select batch actions, SVG icon buttons, safe opt-in `apply-classroom-preset.sh` + bilingual `README` v2.0.0 + tests | **Done** (verified live 4/4 distros + 8/8 tests) |
 
 ---
 

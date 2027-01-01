@@ -4,7 +4,7 @@
 Relies on MediaMTX (MIT, static Go binary) listening on loopback only (127.0.0.1:8889)
 for WHIP/WHEP HTTP signaling while media flows over UDP ICE (:8189). No cookies, no CORS,
 and no extra TLS certificates required on browsers: signaling is authenticated and proxied
-through labwatch-server (:8443).
+through aulawatch-server (:8443).
 """
 
 from __future__ import annotations

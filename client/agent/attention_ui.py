@@ -66,5 +66,5 @@ def run_overlay(state_file: str, default_msg: str | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sf = sys.argv[1] if len(sys.argv) > 1 else "/run/labwatch/state.json"
+    sf = sys.argv[1] if len(sys.argv) > 1 else "/run/aulawatch/state.json"
     raise SystemExit(run_overlay(sf))

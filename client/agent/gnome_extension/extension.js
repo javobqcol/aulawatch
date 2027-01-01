@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal session-bus-only screenshot extension for GNOME Shell 45+ (Wayland).
-// Exports org.labwatch.Capture (/org/labwatch/Capture) with strict /tmp/lw_cap_ confinement.
+// Exports org.aulawatch.Capture (/org/aulawatch/Capture) with strict /tmp/lw_cap_ confinement.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -9,7 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const IFACE_XML = `
 <node>
-  <interface name="org.labwatch.Capture">
+  <interface name="org.aulawatch.Capture">
     <method name="Screenshot">
       <arg type="s" direction="in" name="path"/>
       <arg type="b" direction="out" name="ok"/>
@@ -17,13 +17,13 @@ const IFACE_XML = `
   </interface>
 </node>`;
 
-export default class LabWatchCaptureExtension extends Extension {
+export default class AulaWatchCaptureExtension extends Extension {
     enable() {
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
-        this._dbus.export(Gio.DBus.session, '/org/labwatch/Capture');
+        this._dbus.export(Gio.DBus.session, '/org/aulawatch/Capture');
         this._ownerId = Gio.DBus.own_name(
             Gio.BusType.SESSION,
-            'org.labwatch.Capture',
+            'org.aulawatch.Capture',
             Gio.BusNameOwnerFlags.NONE,
             null,
             null,

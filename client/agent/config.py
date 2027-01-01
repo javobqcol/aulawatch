@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Configuration loader for labwatch workstation agent."""
+"""Configuration loader for aulawatch workstation agent."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import socket
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_AGENT_CONF = "/etc/labwatch/agent.conf"
+DEFAULT_AGENT_CONF = "/etc/aulawatch/agent.conf"
 
 
 def parse_kv_file(path: str | Path) -> dict[str, str]:
@@ -33,8 +33,8 @@ def parse_kv_file(path: str | Path) -> dict[str, str]:
 class ClientConfig:
     server_url: str = "https://127.0.0.1:8443"
     ca_cert: str = "/etc/linux-ad-gpo/ca.pem"
-    token_file: str = "/etc/labwatch/agent.token"
-    run_dir: str = "/run/labwatch"
+    token_file: str = "/etc/aulawatch/agent.token"
+    run_dir: str = "/run/aulawatch"
     core_run_dir: str = "/run/linux-ad-gpo"
     merge_firefox_bin: str = "/usr/local/bin/linux-ad-gpo-merge-firefox"
     chrome_policy_dirs: list[str] = field(
@@ -77,12 +77,12 @@ class ClientConfig:
 
     @classmethod
     def from_file(cls, conf_path: str | Path | None = None) -> "ClientConfig":
-        raw = parse_kv_file(conf_path or os.environ.get("LABWATCH_AGENT_CONF", DEFAULT_AGENT_CONF))
+        raw = parse_kv_file(conf_path or os.environ.get("AULAWATCH_AGENT_CONF", DEFAULT_AGENT_CONF))
         return cls(
             server_url=raw.get("SERVER_URL", "https://127.0.0.1:8443").rstrip("/"),
             ca_cert=raw.get("CA_CERT", "/etc/linux-ad-gpo/ca.pem"),
-            token_file=raw.get("TOKEN_FILE", "/etc/labwatch/agent.token"),
-            run_dir=raw.get("RUN_DIR", "/run/labwatch"),
+            token_file=raw.get("TOKEN_FILE", "/etc/aulawatch/agent.token"),
+            run_dir=raw.get("RUN_DIR", "/run/aulawatch"),
             core_run_dir=raw.get("CORE_RUN_DIR", "/run/linux-ad-gpo"),
             merge_firefox_bin=raw.get("MERGE_FIREFOX_BIN", "/usr/local/bin/linux-ad-gpo-merge-firefox"),
         )

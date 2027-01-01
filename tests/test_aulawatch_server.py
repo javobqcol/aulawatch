@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit & integration tests for labwatch-server (Multi-Room, AD auth, CSRF, screens, WoL, Portal)."""
+"""Unit & integration tests for aulawatch-server (Multi-Room, AD auth, CSRF, screens, WoL, Portal)."""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 from app.auth_ad import ADAuthenticator  # noqa: E402
-from app.config import LabwatchConfig  # noqa: E402
+from app.config import AulawatchConfig  # noqa: E402
 from app.manifest import build_extension_manifest  # noqa: E402
 from app.rooms import RoomManager  # noqa: E402
 from app.screens import MAX_JPEG_BYTES, ScreenStore  # noqa: E402
-from app.server import LabwatchContext, create_server  # noqa: E402
+from app.server import AulawatchContext, create_server  # noqa: E402
 from app.sessions import SessionManager  # noqa: E402
 from app.wol import build_magic_packet  # noqa: E402
 
@@ -94,7 +94,7 @@ def make_fake_ldap():
     return runner
 
 
-class TestLabwatchComponents(unittest.TestCase):
+class TestAulawatchComponents(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name)
@@ -134,7 +134,7 @@ class TestLabwatchComponents(unittest.TestCase):
         self.assertIn("Secure", cookie)
 
     def test_auth_roles_and_rate_limiting(self) -> None:
-        cfg = LabwatchConfig(domain="ad.example.internal")
+        cfg = AulawatchConfig(domain="ad.example.internal")
         auth = ADAuthenticator(cfg, ldap_runner=make_fake_ldap())
         u_adm, st, _ = auth.authenticate("admin1", "adminpass", client_ip="10.0.0.1")
         self.assertEqual(st, 200)
@@ -174,7 +174,7 @@ class TestLabwatchComponents(unittest.TestCase):
             "block_usb_storage", "clean_downloads_on_login", "block_incognito", "block_devtools",
             "block_add_person", "safe_search", "disable_doh", "block_extensions",
         }
-        out_path = self.base / "labwatch.json"
+        out_path = self.base / "aulawatch.json"
         rc = manifest_main([
             "--ui-url", "https://10.10.0.10:8443",
             "--health-url", "https://127.0.0.1:8443/api/v1/health",
@@ -182,7 +182,7 @@ class TestLabwatchComponents(unittest.TestCase):
         ])
         self.assertEqual(rc, 0)
         manifest = json.loads(out_path.read_text(encoding="utf-8"))
-        self.assertEqual(manifest["id"], "labwatch")
+        self.assertEqual(manifest["id"], "aulawatch")
         self.assertEqual(manifest["contract_version"], "1.0")
         self.assertEqual(manifest["ui_url"], "https://10.10.0.10:8443")
         self.assertEqual(manifest["health_url"], "https://127.0.0.1:8443/api/v1/health")
@@ -206,10 +206,10 @@ class TestLabwatchComponents(unittest.TestCase):
     def test_server_uninstall_script_contract_v1_cleanup(self) -> None:
         uninstall = (REPO_ROOT / "server" / "uninstall.sh").read_text(encoding="utf-8")
         for expected in (
-            "labwatch-server.service",
-            "run-labwatch-screens.mount",
-            "/etc/linux-ad-gpo/extensions.d/labwatch.json",
-            "linux-ad-gpo-token revoke labwatch-server",
+            "aulawatch-server.service",
+            "run-aulawatch-screens.mount",
+            "/etc/linux-ad-gpo/extensions.d/aulawatch.json",
+            "linux-ad-gpo-token revoke aulawatch-server",
             "apply-classroom-preset.sh --clean",
             "--purge",
         ):
@@ -217,15 +217,15 @@ class TestLabwatchComponents(unittest.TestCase):
         self.assertNotIn("/etc/linux-ad-gpo/server.conf", uninstall)
 
 
-class TestLabwatchHTTPServer(unittest.TestCase):
+class TestAulawatchHTTPServer(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name)
-        self.agent_token = "labwatch-agent-secret-token"
+        self.agent_token = "aulawatch-agent-secret-token"
         tok_path = self.base / "agent.token"
         tok_path.write_text(self.agent_token + "\n", encoding="utf-8")
 
-        self.cfg = LabwatchConfig(
+        self.cfg = AulawatchConfig(
             org_name="Test Academy",
             domain="ad.example.internal",
             bind_host="127.0.0.1",
@@ -249,7 +249,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
             "match_value": "OU=Lab2,OU=Workstations", "allowed_groups": ["lab2-teachers"],
         })
 
-        self.ctx = LabwatchContext(
+        self.ctx = AulawatchContext(
             self.cfg,
             core_client=FakeCoreClient(),  # type: ignore[arg-type]
             rooms=rooms,
@@ -295,15 +295,15 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         # 1. Public health + portal HTML
         st, _, raw = self._req("GET", "/api/v1/health")
         self.assertEqual(st, 200)
-        self.assertEqual(json.loads(raw)["service"], "labwatch")
+        self.assertEqual(json.loads(raw)["service"], "aulawatch")
         st_html, _, html = self._req("GET", "/")
         self.assertEqual(st_html, 200)
-        self.assertIn(b"LabWatch", html)
+        self.assertIn(b"AulaWatch", html)
 
         # 2. Agent API rejects missing token, accepts valid token
         st, _, _ = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01")
         self.assertEqual(st, 401)
-        agent_hdr = {"X-Labwatch-Token": self.agent_token}
+        agent_hdr = {"X-Aulawatch-Token": self.agent_token}
         st, _, _ = self._req("POST", "/api/v1/agent/heartbeat", {"host": "LAB1-PC01", "active_user": "student1"}, agent_hdr)
         self.assertEqual(st, 200)
         st, _, _ = self._req("POST", "/api/v1/agent/screen?host=LAB1-PC01", b"\xff\xd8\xff\xe0" + b"\x11" * 32, agent_hdr)
@@ -416,7 +416,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
 
         # Point RemoteSessionManager to loopback mock VNC port & override LAB1-PC01 IP via heartbeat
         self.ctx.remote.vnc_port = vnc_port
-        agent_hdr = {"X-Labwatch-Token": self.agent_token}
+        agent_hdr = {"X-Aulawatch-Token": self.agent_token}
         cookie, csrf = self._login("teacher1", "teachpass")
 
         # Room isolation: teacher1 cannot start remote on lab2
@@ -503,7 +503,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
     def test_portal_access_groups_api_persistence_and_live_auth(self) -> None:
         """Admin manages admin_groups/teacher_groups via Portal API with immediate auth effect & persistence."""
         # 1. Narrowed default teacher_groups must NOT contain overly broad 'staff'
-        self.assertNotIn("staff", LabwatchConfig().teacher_groups)
+        self.assertNotIn("staff", AulawatchConfig().teacher_groups)
 
         # 2. Portal EN/ES i18n key parity
         en = json.loads((SERVER_DIR / "portal" / "i18n" / "en.json").read_text(encoding="utf-8"))
@@ -564,13 +564,13 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         self.assertEqual(res["teacher_groups"], ["teachers", "lab-coordinators"])
         self.assertEqual(res["source"], "portal")
 
-        # Persisted file exists with 0640 and survives LabwatchConfig.from_files() reload
+        # Persisted file exists with 0640 and survives AulawatchConfig.from_files() reload
         ov_path = Path(self.cfg.state_dir) / "access-groups.json"
         self.assertTrue(ov_path.is_file())
         self.assertEqual(oct(ov_path.stat().st_mode & 0o777), "0o640")
         conf_tmp = self.base / "server.conf"
         conf_tmp.write_text(f'STATE_DIR="{self.cfg.state_dir}"\n', encoding="utf-8")
-        reloaded = LabwatchConfig.from_files(conf_path=conf_tmp, core_conf_path=self.base / "missing.conf")
+        reloaded = AulawatchConfig.from_files(conf_path=conf_tmp, core_conf_path=self.base / "missing.conf")
         self.assertEqual(reloaded.teacher_groups, ["teachers", "lab-coordinators"])
 
         # 8. labcoord can now sign in immediately with zero restart!
@@ -693,14 +693,14 @@ class TestLabwatchHTTPServer(unittest.TestCase):
             self.assertTrue(json.loads(raw)["demo_available"])
 
             # Agent policy exposes demo directive ONLY to hosts in lab1
-            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Aulawatch-Token": self.agent_token})
             self.assertEqual(st, 200)
             pol1 = json.loads(raw)
             self.assertTrue(pol1["demo"]["active"])
             self.assertEqual(pol1["demo"]["stream"], stream)
             self.assertEqual(pol1["demo"]["view_token"], view_tok)
 
-            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Labwatch-Token": self.agent_token})
+            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Aulawatch-Token": self.agent_token})
             self.assertEqual(st, 200)
             self.assertFalse(json.loads(raw)["demo"]["active"])
 
@@ -761,7 +761,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
             )
             self.assertEqual(st, 200)
             self.assertEqual(json.loads(raw)["exclude_hosts"], ["LAB1-PC01"])
-            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+            st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Aulawatch-Token": self.agent_token})
             self.assertEqual(st, 200)
             self.assertFalse(json.loads(raw)["demo"]["active"])
             self._req("POST", "/api/v1/rooms/lab1/demo/stop", {}, {"Cookie": a_cookie, "X-CSRF-Token": a_csrf})
@@ -793,9 +793,9 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         )
         self.assertEqual(st, 200)
         bc_id = json.loads(raw)["broadcast"]["id"]
-        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Aulawatch-Token": self.agent_token})
         self.assertEqual(json.loads(raw)["broadcast"]["id"], bc_id)
-        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Aulawatch-Token": self.agent_token})
         self.assertNotIn("broadcast", json.loads(raw))
 
     def test_guac_protocol_encode_decode_and_handshake(self) -> None:
@@ -841,7 +841,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
                 client_s,
                 hostname="10.10.0.55",
                 port=3389,
-                username="labwatch",
+                username="aulawatch",
                 password="SecretPassword12",
                 wait_sec=5.0,
             )
@@ -850,7 +850,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
             client_s.close()
             t.join(timeout=2.0)
 
-        self.assertEqual(seen_connect, [["connect", "10.10.0.55", "3389", "labwatch", "SecretPassword12", "true"]])
+        self.assertEqual(seen_connect, [["connect", "10.10.0.55", "3389", "aulawatch", "SecretPassword12", "true"]])
 
     def test_room_logout_countdown_cancel_and_schedule_toggle(self) -> None:
         import datetime as _dt
@@ -880,10 +880,10 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         )
         self.assertEqual(st, 200)
         lo_id = json.loads(raw)["logout"]["id"]
-        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Aulawatch-Token": self.agent_token})
         self.assertEqual(json.loads(raw)["logout"]["id"], lo_id)
         self.assertFalse(json.loads(raw)["logout"]["execute"])
-        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB2-PC01", headers={"X-Aulawatch-Token": self.agent_token})
         self.assertNotIn("logout", json.loads(raw))
 
         # Cancel clears countdown
@@ -894,7 +894,7 @@ class TestLabwatchHTTPServer(unittest.TestCase):
         )
         self.assertEqual(st, 200)
         self.assertTrue(json.loads(raw)["cancelled"])
-        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Labwatch-Token": self.agent_token})
+        st, _, raw = self._req("GET", "/api/v1/agent/policy?host=LAB1-PC01", headers={"X-Aulawatch-Token": self.agent_token})
         self.assertNotIn("logout", json.loads(raw))
 
         # Schedule auto-trigger and pause toggle (without erasing times)
