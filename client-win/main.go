@@ -29,6 +29,7 @@ type AgentState struct {
 	warnedLogoutID  string
 	doneLogoutID    string
 	prevMode        string
+	prevMute        bool
 	examSig         string
 	remoteTicketID  string
 	mirror          MirrorManager
@@ -123,6 +124,20 @@ func runTick(api *APIClient, cfg Config, st *AgentState, runMode string) {
 
 			// Teacher screen broadcast (WebRTC WHEP viewer in dedicated Edge/Chrome kiosk window)
 			SyncDemoViewer(cfg, pol.Demo)
+
+			// Speaker mute via CoreAudio/WASAPI (enforce while true so student cannot unmute;
+			// unmute once on transition true -> false).
+			if pol.MuteSpeakers {
+				if err := SetSystemSpeakerMute(true); err != nil {
+					logErr("mute_speakers(true): " + err.Error())
+				}
+				st.prevMute = true
+			} else if st.prevMute {
+				if err := SetSystemSpeakerMute(false); err != nil {
+					logErr("mute_speakers(false): " + err.Error())
+				}
+				st.prevMute = false
+			}
 		}
 
 		// Exam Mode browser policies + USB lock + one-time browser close on -> exam.

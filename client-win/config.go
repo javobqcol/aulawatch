@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const AgentVersion = "2.5.5"
+const AgentVersion = "2.5.6"
 
 type Config struct {
 	ServerURL          string `json:"server_url"`
