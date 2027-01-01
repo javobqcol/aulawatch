@@ -1,4 +1,4 @@
-# labwatch — Client Orchestrator Configuration Example
+# aulawatch — Client Orchestrator Configuration Example
 # Copy to client/client.conf (gitignored) and adapt to your server.
 
 SERVER_IP="10.10.0.10"

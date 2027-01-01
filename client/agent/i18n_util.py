@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Minimal JSON i18n loader for the labwatch client agent.
+"""Minimal JSON i18n loader for the aulawatch client agent.
 
 To add a new language, drop ``client/agent/i18n/<lang>.json`` (e.g. ``pt.json``,
 ``fr.json``, ``es_CO.json``). Falls back cleanly to ``en.json`` when a locale or

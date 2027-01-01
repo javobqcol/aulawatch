@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
 
-from .config import LabwatchConfig
+from .config import AulawatchConfig
 
 
 class CoreContractClient:
     """Queries linux-ad-gpo Core API without duplicating AD directory or MAC inventory."""
 
-    def __init__(self, config: LabwatchConfig, *, cache_ttl: float = 10.0) -> None:
+    def __init__(self, config: AulawatchConfig, *, cache_ttl: float = 10.0) -> None:
         self.config = config
         self.cache_ttl = max(0.0, float(cache_ttl))
         self._lock = threading.RLock()

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Direct Active Directory LDAP/LDAPS authentication for labwatch Teacher Portal.
+"""Direct Active Directory LDAP/LDAPS authentication for aulawatch Teacher Portal.
 
 Teachers authenticate directly against Samba 4 AD (LDAPS or StartTLS) with zero Cockpit
 access, zero local Linux accounts, and zero sudo privileges.
@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from .config import LabwatchConfig
+from .config import AulawatchConfig
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -109,7 +109,7 @@ class ADAuthenticator:
 
     def __init__(
         self,
-        config: LabwatchConfig,
+        config: AulawatchConfig,
         *,
         ldap_runner: Callable[[list[str], dict[str, str]], tuple[int, str]] | None = None,
     ) -> None:

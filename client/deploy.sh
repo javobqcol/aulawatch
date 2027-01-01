@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# labwatch — Multi-Distro Client Deployment Orchestrator
+# aulawatch — Multi-Distro Client Deployment Orchestrator
 
 set -euo pipefail
 
@@ -19,8 +19,8 @@ if [ -r /etc/linux-ad-gpo/server.conf ]; then
     source /etc/linux-ad-gpo/server.conf
     [ -n "${SERVER_IP:-}" ] && SERVER_URL="https://${SERVER_IP}:8443"
 fi
-if [ -r /etc/labwatch/server.conf ]; then
-    _lw_port=$(awk -F= '/^LABWATCH_PORT=/{gsub(/"/,"",$2); print $2; exit}' /etc/labwatch/server.conf 2>/dev/null || true)
+if [ -r /etc/aulawatch/server.conf ]; then
+    _lw_port=$(awk -F= '/^AULAWATCH_PORT=/{gsub(/"/,"",$2); print $2; exit}' /etc/aulawatch/server.conf 2>/dev/null || true)
     [ -n "$_lw_port" ] && SERVER_URL="https://${SERVER_IP}:${_lw_port}"
 fi
 if [ -r "${CLIENT_DIR}/client.conf" ]; then
@@ -35,16 +35,16 @@ usage() {
     cat << 'EOF_USAGE'
 Usage: deploy.sh [options]
 
-Deploy or uninstall labwatch-agent on KDE Plasma 6 workstations joined to
+Deploy or uninstall aulawatch-agent on KDE Plasma 6 workstations joined to
 linux-ad-gpo (Arch Linux, Fedora KDE, Debian/Kubuntu, openSUSE Tumbleweed).
 
 Options:
   --host <h1,h2>      Target workstations (hostname or IP; repeatable or comma-separated)
   --ssh-user <user>   Local sudo user or 'linux-ad-gpo-deploy' on target workstations
   --ssh-pass <pass>   SSH / sudo password (prompted if omitted and no key auth)
-  --server-url <url>  Override LabWatch HTTPS :8443 URL
-  --fetch-creds       Download /etc/labwatch/agent.token from server into client/
-  --uninstall         Uninstall labwatch-agent cleanly from target workstations
+  --server-url <url>  Override AulaWatch HTTPS :8443 URL
+  --fetch-creds       Download /etc/aulawatch/agent.token from server into client/
+  --uninstall         Uninstall aulawatch-agent cleanly from target workstations
   -h, --help          Show this help and exit
 
 Environment variables:
@@ -56,21 +56,21 @@ Examples:
   ./client/deploy.sh --host 10.0.10.50,10.0.10.51 --ssh-user linux-ad-gpo-deploy
   ./client/deploy.sh --host 10.0.10.50 --ssh-user linux-ad-gpo-deploy --uninstall
 
-See also: man labwatch(8)
+See also: man aulawatch(8)
 EOF_USAGE
 }
 
 fetch_creds() {
-    echo "▶ Fetching /etc/labwatch/agent.token from ${DC_SSH_USER}@${SERVER_IP}..."
+    echo "▶ Fetching /etc/aulawatch/agent.token from ${DC_SSH_USER}@${SERVER_IP}..."
     local tmp_tok
     tmp_tok=$(mktemp /tmp/lw_tok_XXXXXX)
     trap 'rm -f "$tmp_tok"' RETURN
     if ssh -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new "${DC_SSH_USER}@${SERVER_IP}" \
-        'sudo cat /etc/labwatch/agent.token' > "$tmp_tok" && [ -s "$tmp_tok" ]; then
+        'sudo cat /etc/aulawatch/agent.token' > "$tmp_tok" && [ -s "$tmp_tok" ]; then
         install -m 0600 "$tmp_tok" "${CLIENT_DIR}/agent.token"
         echo "✔ Saved ${CLIENT_DIR}/agent.token (mode 0600)"
     else
-        echo "✘ Failed to fetch /etc/labwatch/agent.token from ${SERVER_IP}." >&2
+        echo "✘ Failed to fetch /etc/aulawatch/agent.token from ${SERVER_IP}." >&2
         return 1
     fi
 }
@@ -114,12 +114,12 @@ if [ -z "$HOSTS_ARG" ]; then
 fi
 
 if [ "$DO_UNINSTALL" = "0" ] && [ ! -r "${CLIENT_DIR}/agent.token" ]; then
-    if [ -r /etc/labwatch/agent.token ]; then
-        install -m 0600 /etc/labwatch/agent.token "${CLIENT_DIR}/agent.token"
+    if [ -r /etc/aulawatch/agent.token ]; then
+        install -m 0600 /etc/aulawatch/agent.token "${CLIENT_DIR}/agent.token"
     else
         echo "▶ ${CLIENT_DIR}/agent.token not found — fetching automatically from ${DC_SSH_USER}@${SERVER_IP}..."
         fetch_creds || {
-            echo "✘ Cannot deploy labwatch-agent without agent.token. Run './client/deploy.sh --fetch-creds' first." >&2
+            echo "✘ Cannot deploy aulawatch-agent without agent.token. Run './client/deploy.sh --fetch-creds' first." >&2
             exit 1
         }
     fi
@@ -130,8 +130,8 @@ if [ -z "$SUDO_PASS" ] && [ "${GPO_NON_INTERACTIVE:-0}" != "1" ]; then
     echo ""
 fi
 
-AGENT_TGZ=$(mktemp /tmp/labwatch_agent_XXXXXX.tar.gz)
-TASK_SCRIPT=$(mktemp /tmp/labwatch_install_XXXXXX.sh)
+AGENT_TGZ=$(mktemp /tmp/aulawatch_agent_XXXXXX.tar.gz)
+TASK_SCRIPT=$(mktemp /tmp/aulawatch_install_XXXXXX.sh)
 trap 'rm -f "$AGENT_TGZ" "$TASK_SCRIPT"' EXIT
 
 if [ "$DO_UNINSTALL" = "1" ]; then
@@ -142,7 +142,7 @@ else
     {
         echo '#!/usr/bin/env bash'
         echo 'set -euo pipefail'
-        payload_install_labwatch_agent
+        payload_install_aulawatch_agent
     } > "$TASK_SCRIPT"
     chmod 0700 "$TASK_SCRIPT"
 fi
@@ -168,34 +168,34 @@ for h in "${HOSTS[@]}"; do
     fi
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     if [ "$DO_UNINSTALL" = "1" ]; then
-        echo "▶ [$h] Uninstalling labwatch-agent (user: ${EFF_USER})..."
-        if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$TASK_SCRIPT" "${EFF_USER}@${h}:/tmp/labwatch_uninstall.sh"; then
+        echo "▶ [$h] Uninstalling aulawatch-agent (user: ${EFF_USER})..."
+        if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$TASK_SCRIPT" "${EFF_USER}@${h}:/tmp/aulawatch_uninstall.sh"; then
             echo "✘ [$h] SCP failed for uninstaller script." >&2; FAILED=$((FAILED + 1)); continue
         fi
-        _rcmd="set -e; IFS= read -r _P; trap 'rm -f /tmp/labwatch_uninstall.sh 2>/dev/null || true' EXIT; chmod 0700 /tmp/labwatch_uninstall.sh; if [ \"\$(id -u)\" -eq 0 ]; then bash /tmp/labwatch_uninstall.sh --yes </dev/null; elif [ -n \"\$_P\" ]; then printf '%s\n' \"\$_P\" | sudo -S -p '' bash -c 'exec bash \"\$1\" --yes </dev/null' _ /tmp/labwatch_uninstall.sh; else sudo -n bash /tmp/labwatch_uninstall.sh --yes </dev/null; fi"
+        _rcmd="set -e; IFS= read -r _P; trap 'rm -f /tmp/aulawatch_uninstall.sh 2>/dev/null || true' EXIT; chmod 0700 /tmp/aulawatch_uninstall.sh; if [ \"\$(id -u)\" -eq 0 ]; then bash /tmp/aulawatch_uninstall.sh --yes </dev/null; elif [ -n \"\$_P\" ]; then printf '%s\n' \"\$_P\" | sudo -S -p '' bash -c 'exec bash \"\$1\" --yes </dev/null' _ /tmp/aulawatch_uninstall.sh; else sudo -n bash /tmp/aulawatch_uninstall.sh --yes </dev/null; fi"
         if printf '%s\n' "$SUDO_PASS" | _run_auth "$SUDO_PASS" ssh -T "${SSH_OPTS[@]}" "${EFF_USER}@${h}" "$_rcmd"; then
-            echo "✔ [$h] labwatch-agent uninstalled."
+            echo "✔ [$h] aulawatch-agent uninstalled."
         else
             echo "✘ [$h] Uninstall failed." >&2
             FAILED=$((FAILED + 1))
         fi
         continue
     fi
-    echo "▶ [$h] Deploying labwatch-agent (user: ${EFF_USER})..."
-    if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$AGENT_TGZ" "${EFF_USER}@${h}:/tmp/labwatch-agent.tar.gz"; then
+    echo "▶ [$h] Deploying aulawatch-agent (user: ${EFF_USER})..."
+    if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$AGENT_TGZ" "${EFF_USER}@${h}:/tmp/aulawatch-agent.tar.gz"; then
         echo "✘ [$h] SCP failed for tarball." >&2; FAILED=$((FAILED + 1)); continue
     fi
     if [ -r "${CLIENT_DIR}/agent.token" ]; then
-        if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "${CLIENT_DIR}/agent.token" "${EFF_USER}@${h}:/tmp/labwatch-agent.token"; then
+        if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "${CLIENT_DIR}/agent.token" "${EFF_USER}@${h}:/tmp/aulawatch-agent.token"; then
             echo "✘ [$h] SCP failed for agent.token." >&2; FAILED=$((FAILED + 1)); continue
         fi
     fi
-    if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$TASK_SCRIPT" "${EFF_USER}@${h}:/tmp/labwatch_install.sh"; then
+    if ! _run_auth "$SUDO_PASS" scp "${SSH_OPTS[@]}" "$TASK_SCRIPT" "${EFF_USER}@${h}:/tmp/aulawatch_install.sh"; then
         echo "✘ [$h] SCP failed for installer script." >&2; FAILED=$((FAILED + 1)); continue
     fi
-    _rcmd="set -e; IFS= read -r _P; trap 'rm -f /tmp/labwatch_install.sh /tmp/labwatch-agent.tar.gz /tmp/labwatch-agent.token 2>/dev/null || true' EXIT; chmod 0700 /tmp/labwatch_install.sh; if [ \"\$(id -u)\" -eq 0 ]; then bash /tmp/labwatch_install.sh </dev/null; elif [ -n \"\$_P\" ]; then printf '%s\n' \"\$_P\" | sudo -S -p '' bash -c 'exec bash \"\$1\" </dev/null' _ /tmp/labwatch_install.sh; else sudo -n bash /tmp/labwatch_install.sh </dev/null; fi"
+    _rcmd="set -e; IFS= read -r _P; trap 'rm -f /tmp/aulawatch_install.sh /tmp/aulawatch-agent.tar.gz /tmp/aulawatch-agent.token 2>/dev/null || true' EXIT; chmod 0700 /tmp/aulawatch_install.sh; if [ \"\$(id -u)\" -eq 0 ]; then bash /tmp/aulawatch_install.sh </dev/null; elif [ -n \"\$_P\" ]; then printf '%s\n' \"\$_P\" | sudo -S -p '' bash -c 'exec bash \"\$1\" </dev/null' _ /tmp/aulawatch_install.sh; else sudo -n bash /tmp/aulawatch_install.sh </dev/null; fi"
     if printf '%s\n' "$SUDO_PASS" | _run_auth "$SUDO_PASS" ssh -T "${SSH_OPTS[@]}" "${EFF_USER}@${h}" "$_rcmd"; then
-        echo "✔ [$h] labwatch-agent deployed."
+        echo "✔ [$h] aulawatch-agent deployed."
     else
         echo "✘ [$h] Deployment failed." >&2
         FAILED=$((FAILED + 1))

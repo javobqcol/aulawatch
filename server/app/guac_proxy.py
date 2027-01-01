@@ -2,7 +2,7 @@
 """Pure-stdlib Guacamole wire protocol client and RFC 6455 WebSocket-to-guacd bridge.
 
 Used to proxy RDP sessions (e.g. Ubuntu 26.04 GNOME 50.2 `gnome-remote-desktop`)
-through a local loopback `guacd` daemon (`127.0.0.1:4822`) over labwatch's single
+through a local loopback `guacd` daemon (`127.0.0.1:4822`) over aulawatch's single
 unified HTTPS/WSS port (`:8443`).
 """
 
@@ -144,7 +144,7 @@ def build_rdp_connect_args(
     dpi: int = 96,
     view_only: bool = False,
 ) -> list[str]:
-    """Map labwatch RDP parameters onto guacd's `args` positional list."""
+    """Map aulawatch RDP parameters onto guacd's `args` positional list."""
     values: dict[str, str] = {
         "hostname": str(hostname),
         "port": str(int(port)),

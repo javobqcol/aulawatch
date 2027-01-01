@@ -1,4 +1,4 @@
-# labwatch
+# aulawatch
 
 [![Licencia: GPL v3](https://img.shields.io/badge/Licencia-GPLv3-blue.svg)](LICENSE)
 [![Versión: v2.2.0](https://img.shields.io/badge/Versi%C3%B3n-v2.2.0-0066CC.svg)](#capacidades-principales-v220)
@@ -14,10 +14,10 @@
 
 ## Capturas de pantalla
 
-![Portal Docente LabWatch — Grilla de Aula](docs/screenshots/portal-grid.png)
+![Portal Docente AulaWatch — Grilla de Aula](docs/screenshots/portal-grid.png)
 *Portal Docente HTTPS `:8443` independiente: selector multi-aula, modos Normal / Examen / Atención, silencio por equipo, Wake-on-LAN y miniaturas en vivo (con foto de perfil AD en pantalla de bloqueo).*
 
-![LabWatch — Control Remoto Interactivo bajo demanda (noVNC + krfb Wayland)](docs/screenshots/remote-control-novnc.png)
+![AulaWatch — Control Remoto Interactivo bajo demanda (noVNC + krfb Wayland)](docs/screenshots/remote-control-novnc.png)
 *Control remoto interactivo bajo demanda sobre HTTPS `:8443` (proxy WebSocket noVNC + `krfb` en Plasma 6 Wayland con compensación de escalado fraccional).*
 
 ---
@@ -31,13 +31,13 @@ flowchart LR
         API["linux-ad-gpo-api (:8760)<br/>OUs · Equipos · Grupos · Inventario/MACs"]
     end
 
-    subgraph LW["labwatch v2.1 (Extensión #1 — HTTPS Unificado :8443)"]
-        SRV["labwatch-server<br/>Estado Multi-Aula · Pantallas tmpfs · Proxy WebSocket noVNC · WoL"]
+    subgraph LW["aulawatch v2.1 (Extensión #1 — HTTPS Unificado :8443)"]
+        SRV["aulawatch-server<br/>Estado Multi-Aula · Pantallas tmpfs · Proxy WebSocket noVNC · WoL"]
         PORTAL["Portal Docente (/)<br/>Autenticación AD directa (Cero Cockpit / Cero sudo)"]
     end
 
     subgraph CLIENT["Estación KDE Plasma 6 (Arch · Fedora · Debian · openSUSE)"]
-        AG["labwatch-heartbeat + labwatch-agent + krfb bajo demanda<br/>Hooks *.d/ (20-labwatch)"]
+        AG["aulawatch-heartbeat + aulawatch-agent + krfb bajo demanda<br/>Hooks *.d/ (20-aulawatch)"]
     end
 
     SRV -- "token extension:read" --> API
@@ -56,16 +56,16 @@ flowchart LR
   - Grilla de **2 / 3 / 4 / 5 columnas**, selección múltiple por casillas y **Zoom HD (1 FPS)** que sube la resolución únicamente en la pantalla enfocada.
 - **Control Remoto Interactivo bajo demanda (noVNC + Wayland `krfb`):**
   - Cliente noVNC embebido sobre el mismo puerto HTTPS `:8443` mediante proxy WebSocket RFC 6455 en Python puro (sin abrir puertos extra en el servidor).
-  - Arranca `krfb` en la sesión Plasma 6 Wayland del estudiante solo bajo demanda (contraseña VNC efímera de un solo uso, compensación automática de escalado fraccional `display_scale`, apagado automático por inactividad y regla `firewalld` limitada a la IP del servidor LabWatch).
+  - Arranca `krfb` en la sesión Plasma 6 Wayland del estudiante solo bajo demanda (contraseña VNC efímera de un solo uso, compensación automática de escalado fraccional `display_scale`, apagado automático por inactividad y regla `firewalld` limitada a la IP del servidor AulaWatch).
 - **Control en tiempo real del aula:**
   - Miniaturas en vivo almacenadas en RAM (`tmpfs`, 64 MB, cero desgaste de SSD) + estado en línea en pantalla de login SDDM.
   - Tres modos por aula o por equipo individual: `normal`, `exam` (lista blanca editable de URLs + bloqueo USB y terminal) y `attention` (bloqueo a pantalla completa con mensaje del docente).
   - **Silencio de altavoces global o por equipo individual** (`wpctl`/`pactl`), Wake-on-LAN (con MACs del inventario de `linux-ad-gpo`) y apagado remoto individual, por lote o por aula con reconfirmación de clave AD.
 - **Integración limpia Contract v1:**
-  - Registra `extensions.d/labwatch.json` con 3 **plantillas escolares para `gpo-wizard`** y el hook **`client_deploy`** (una sola casilla dentro de Cockpit *Despliegue de Clientes*).
-  - Usa estrictamente los hooks `*.d/` del cliente (`20-labwatch.*`), conserva el cierre limpio de Plasma 6 (`PartOf` solo en `.timer`) e incluye desinstaladores completos de servidor y cliente (`man labwatch(8)`).
+  - Registra `extensions.d/aulawatch.json` con 3 **plantillas escolares para `gpo-wizard`** y el hook **`client_deploy`** (una sola casilla dentro de Cockpit *Despliegue de Clientes*).
+  - Usa estrictamente los hooks `*.d/` del cliente (`20-aulawatch.*`), conserva el cierre limpio de Plasma 6 (`PartOf` solo en `.timer`) e incluye desinstaladores completos de servidor y cliente (`man aulawatch(8)`).
 
-> **Requisito de escritorio:** `labwatch-agent` está diseñado para estaciones **KDE Plasma 6** (Wayland `spectacle` + `krfb` + XDG Kiosk). El núcleo `linux-ad-gpo` soporta tanto KDE Plasma 6 como GNOME.
+> **Requisito de escritorio:** `aulawatch-agent` está diseñado para estaciones **KDE Plasma 6** (Wayland `spectacle` + `krfb` + XDG Kiosk). El núcleo `linux-ad-gpo` soporta tanto KDE Plasma 6 como GNOME.
 
 ---
 
@@ -74,7 +74,7 @@ flowchart LR
 Requiere un servidor `linux-ad-gpo` activo (Debian 13 + Samba 4 AD DC). En el Controlador de Dominio, ejecuta **1 solo comando**:
 
 ```bash
-sudo linux-ad-gpo-ext install https://github.com/javobqcol/labwatch.git
+sudo linux-ad-gpo-ext install https://github.com/javobqcol/aulawatch.git
 ```
 
 *(O clona manualmente el repositorio y corre `sudo ./server/install.sh`.)*
@@ -82,24 +82,24 @@ sudo linux-ad-gpo-ext install https://github.com/javobqcol/labwatch.git
 Qué configura `server/install.sh` automáticamente:
 1. Lee `/etc/linux-ad-gpo/server.conf` y crea un token acotado `extension:read` con `linux-ad-gpo-token`.
 2. Firma el certificado HTTPS `:8443` con la CA del dominio (`/etc/linux-ad-gpo/pki/ca.pem`).
-3. Instala `novnc`, monta el `tmpfs` de 64 MB en `/run/labwatch/screens`, inicia `labwatch-server.service`, instala `man labwatch(8)` y registra `/etc/linux-ad-gpo/extensions.d/labwatch.json`.
+3. Instala `novnc`, monta el `tmpfs` de 64 MB en `/run/aulawatch/screens`, inicia `aulawatch-server.service`, instala `man aulawatch(8)` y registra `/etc/linux-ad-gpo/extensions.d/aulawatch.json`.
 
 ### Despliegue de clientes (multi-distribución KDE Plasma 6)
 
-- **Desde Cockpit (recomendado):** abre **Cockpit (`:9090`) → Despliegue de Clientes**, selecciona los equipos, marca **Instalar cliente LabWatch** y pulsa **Ejecutar despliegue**.
+- **Desde Cockpit (recomendado):** abre **Cockpit (`:9090`) → Despliegue de Clientes**, selecciona los equipos, marca **Instalar cliente AulaWatch** y pulsa **Ejecutar despliegue**.
 - **Desde consola:**
   ```bash
-  sudo /opt/labwatch/client/deploy.sh --host 10.0.10.50,10.0.10.51 --ssh-user linux-ad-gpo-deploy
+  sudo /opt/aulawatch/client/deploy.sh --host 10.0.10.50,10.0.10.51 --ssh-user linux-ad-gpo-deploy
   ```
 
 ### Desinstalación limpia (sin tocar el núcleo `linux-ad-gpo`)
 
 ```bash
-# Quitar agente y los 5 hooks *.d/ de labwatch en las estaciones
-sudo /opt/labwatch/client/deploy.sh --host 10.0.10.50,10.0.10.51 --ssh-user linux-ad-gpo-deploy --uninstall
+# Quitar agente y los 5 hooks *.d/ de aulawatch en las estaciones
+sudo /opt/aulawatch/client/deploy.sh --host 10.0.10.50,10.0.10.51 --ssh-user linux-ad-gpo-deploy --uninstall
 
-# Quitar el servidor vía Contract v1 (añade --purge para borrar /etc/labwatch y /var/lib/labwatch)
-sudo linux-ad-gpo-ext uninstall labwatch --yes
+# Quitar el servidor vía Contract v1 (añade --purge para borrar /etc/aulawatch y /var/lib/aulawatch)
+sudo linux-ad-gpo-ext uninstall aulawatch --yes
 ```
 
 ---
@@ -121,7 +121,7 @@ OU=Users
 
 ### Cómo garantizar que cada docente vea y controle solo su(s) sala(s)
 1. **Crea grupos de seguridad en AD** por salón físico (`docentes-sala1`, `docentes-sala2`, …) y mete a cada docente únicamente en los grupos de las salas donde dicta clase — **no** metas a docentes comunes en `Domain Admins` (los administradores siempre ven todas las salas).
-2. **En LabWatch (`https://<IP-DC>:8443`) → Gestionar Aulas (como Admin):**
+2. **En AulaWatch (`https://<IP-DC>:8443`) → Gestionar Aulas (como Admin):**
    - Crea `Sala 1` (`Coincidencia: OU de AD` → `OU=Sala-1,OU=Workstations`, `Grupos autorizados`: `docentes-sala1`).
    - Repite para `Sala 2`, `Sala 3`, etc. *(Cualquier miembro de `allowed_groups` de un aula puede iniciar sesión como docente automáticamente.)*
 3. **Elimina o restringe el aula por defecto `All Workstations`** (cualquier aula con `Grupos autorizados` vacío es visible para todos los docentes).
@@ -135,7 +135,7 @@ El servidor aplica el aislamiento en cada endpoint (`403 Forbidden` para miniatu
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Arquitectura y hooks Contract v1
 - [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — Avance de hitos y comandos de verificación
 - [docs/BACKLOG.md](docs/BACKLOG.md) — Hoja de ruta `v2.2` (aviso de toma de control remoto, abrir URL / mensaje instantáneo al aula, pausa de impresión en examen)
-- Página manual en el servidor: `man labwatch(8)`
+- Página manual en el servidor: `man aulawatch(8)`
 
 ```bash
 # Ejecutar pruebas unitarias y de integración
@@ -146,7 +146,7 @@ python3 -m unittest discover -s tests -v
 
 > **Experimental:** El agente nativo de Windows funciona y está probado en Windows 10/11 (español), pero todavía se considera **experimental** (por ejemplo, cuentas de estudiante sin privilegios requerirán el futuro split de servicio `SYSTEM` para políticas `HKLM`/USB y aún no incluye auto-actualización).
 
-Un agente nativo en Go sin dependencias externas (~6.9 MB estático, `labwatch-agent-win.exe`) da soporte a equipos Windows 10/11 unidos a AD:
+Un agente nativo en Go sin dependencias externas (~6.9 MB estático, `aulawatch-agent-win.exe`) da soporte a equipos Windows 10/11 unidos a AD:
 
 - **Control remoto en la misma sesión viva (`win-mirror`):** transmite JPEG Full HD (DPI-aware) por WSS `:8443` con Win32 `SendInput` (incluye tildes y `ñ`), cero puertos entrantes en Windows y **no desconecta al estudiante**.
 - **Pantalla de Atención, Modo Examen, Mensaje, Abrir URL, Cierre de sesión y Apagado.**

@@ -99,5 +99,5 @@ jobs:
         working-directory: client-win
         run: |
           go test -v ./...
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o /tmp/labwatch-agent-win.exe .
-          ls -lh /tmp/labwatch-agent-win.exe
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o /tmp/aulawatch-agent-win.exe .
+          ls -lh /tmp/aulawatch-agent-win.exe

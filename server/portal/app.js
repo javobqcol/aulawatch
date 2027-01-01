@@ -4,12 +4,12 @@
 
   const SUPPORTED_LANGS = ["en", "es"];
   let I18N = {};
-  let LANG_PREF = localStorage.getItem("labwatch_lang") || "auto";
+  let LANG_PREF = localStorage.getItem("aulawatch_lang") || "auto";
   let USER = null;
   let CSRF = "";
   let ROOMS = [];
-  let CURRENT_ROOM_ID = localStorage.getItem("labwatch_room") || "";
-  let GRID_COLS = Number(localStorage.getItem("labwatch_cols") || "4");
+  let CURRENT_ROOM_ID = localStorage.getItem("aulawatch_room") || "";
+  let GRID_COLS = Number(localStorage.getItem("aulawatch_cols") || "4");
   if (![2, 3, 4, 5].includes(GRID_COLS)) GRID_COLS = 4;
   const SELECTED_HOSTS = new Set();
   let POLL_TIMER = null;
@@ -35,7 +35,7 @@
 
   async function loadLang(pref) {
     LANG_PREF = (pref === "auto" || SUPPORTED_LANGS.includes(pref)) ? pref : "auto";
-    localStorage.setItem("labwatch_lang", LANG_PREF);
+    localStorage.setItem("aulawatch_lang", LANG_PREF);
     const lang = LANG_PREF === "auto" ? detectLang() : LANG_PREF;
     document.documentElement.lang = lang;
     try {
@@ -543,7 +543,7 @@
 
   function applyGridCols(n) {
     GRID_COLS = [2, 3, 4, 5].includes(Number(n)) ? Number(n) : 4;
-    localStorage.setItem("labwatch_cols", String(GRID_COLS));
+    localStorage.setItem("aulawatch_cols", String(GRID_COLS));
     const grid = $("hosts_grid");
     grid.className = `hosts-grid cols-${GRID_COLS}`;
     document.querySelectorAll(".col-btn").forEach((b) => {
@@ -613,7 +613,7 @@
     if ($("btn_mute_toggle")) $("btn_mute_toggle").classList.toggle("active-mute", Boolean(room.mute_speakers));
 
     const rawHosts = room.hosts || [];
-    const orderKey = `labwatch:card_order:${room.id}`;
+    const orderKey = `aulawatch:card_order:${room.id}`;
     let savedOrder = [];
     try {
       const parsed = JSON.parse(localStorage.getItem(orderKey) || "[]");
@@ -1197,7 +1197,7 @@
   async function enterPortal(me) {
     USER = me.user;
     CSRF = me.csrf_token || "";
-    $("portal_title").textContent = `${me.org_name || "LabWatch"} · LabWatch`;
+    $("portal_title").textContent = `${me.org_name || "AulaWatch"} · AulaWatch`;
     $("portal_domain").textContent = me.domain || "";
     const isAdmin = USER.role === "admin";
     $("user_pill").textContent = `${USER.display_name} (${USER.role}) ▾`;
@@ -1236,7 +1236,7 @@
     let DEMO_AVAILABLE = false;
     try {
       const h = await fetch("/api/v1/health").then((r) => r.json());
-      if (h.org_name) $("login_org").textContent = `${h.org_name} · LabWatch`;
+      if (h.org_name) $("login_org").textContent = `${h.org_name} · AulaWatch`;
       DEMO_AVAILABLE = !!h.demo_available;
     } catch (_) {}
 
@@ -1277,7 +1277,7 @@
 
     const applySavedAppearance = () => {
       try {
-        const bg = localStorage.getItem("labwatch:portal_bg") || "";
+        const bg = localStorage.getItem("aulawatch:portal_bg") || "";
         if (bg) {
           document.body.style.backgroundImage = bg;
           document.body.classList.add("has-custom-bg");
@@ -1285,9 +1285,9 @@
           document.body.style.backgroundImage = "";
           document.body.classList.remove("has-custom-bg");
         }
-        const theme = localStorage.getItem("labwatch:theme") || "dark";
+        const theme = localStorage.getItem("aulawatch:theme") || "dark";
         document.body.classList.toggle("theme-light", theme === "light");
-        const layout = localStorage.getItem("labwatch:login_layout") || "center";
+        const layout = localStorage.getItem("aulawatch:login_layout") || "center";
         const loginWrap = $("login_view");
         if (loginWrap) loginWrap.classList.toggle("layout-split", layout === "split");
       } catch (_) {}
@@ -1298,12 +1298,12 @@
       const body = el("div", { class: "stack" });
 
       const curTheme = (() => {
-        try { return localStorage.getItem("labwatch:theme") || "dark"; } catch (_) { return "dark"; }
+        try { return localStorage.getItem("aulawatch:theme") || "dark"; } catch (_) { return "dark"; }
       })();
       const btnDark = el("button", { type: "button", class: `btn sm${curTheme !== "light" ? " active" : ""}`, text: isEs() ? "Oscuro" : "Dark" });
       const btnLight = el("button", { type: "button", class: `btn sm${curTheme === "light" ? " active" : ""}`, text: isEs() ? "Claro" : "Light" });
       const setTheme = (val) => {
-        try { localStorage.setItem("labwatch:theme", val); } catch (_) {}
+        try { localStorage.setItem("aulawatch:theme", val); } catch (_) {}
         btnDark.classList.toggle("active", val !== "light");
         btnLight.classList.toggle("active", val === "light");
         applySavedAppearance();
@@ -1312,12 +1312,12 @@
       btnLight.addEventListener("click", () => setTheme("light"));
 
       const curLayout = (() => {
-        try { return localStorage.getItem("labwatch:login_layout") || "center"; } catch (_) { return "center"; }
+        try { return localStorage.getItem("aulawatch:login_layout") || "center"; } catch (_) { return "center"; }
       })();
       const btnCenter = el("button", { type: "button", class: `btn sm${curLayout !== "split" ? " active" : ""}`, text: isEs() ? "Centro" : "Center" });
       const btnSplit = el("button", { type: "button", class: `btn sm${curLayout === "split" ? " active" : ""}`, text: isEs() ? "Izquierda (Split)" : "Left (Split)" });
       const setLayout = (val) => {
-        try { localStorage.setItem("labwatch:login_layout", val); } catch (_) {}
+        try { localStorage.setItem("aulawatch:login_layout", val); } catch (_) {}
         btnCenter.classList.toggle("active", val !== "split");
         btnSplit.classList.toggle("active", val === "split");
         applySavedAppearance();
@@ -1351,8 +1351,8 @@
           if (!p.val) sw.style.color = "var(--fg)";
           sw.addEventListener("click", () => {
             try {
-              if (p.val) localStorage.setItem("labwatch:portal_bg", p.val);
-              else localStorage.removeItem("labwatch:portal_bg");
+              if (p.val) localStorage.setItem("aulawatch:portal_bg", p.val);
+              else localStorage.removeItem("aulawatch:portal_bg");
             } catch (_) {}
             applySavedAppearance();
           });
@@ -1373,7 +1373,7 @@
           rd.onload = () => {
             try {
               const cssVal = `linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url("${String(rd.result)}")`;
-              localStorage.setItem("labwatch:portal_bg", cssVal);
+              localStorage.setItem("aulawatch:portal_bg", cssVal);
               applySavedAppearance();
             } catch (_) {
               errP.textContent = isEs() ? "No se pudo guardar la imagen en el navegador." : "Could not save image in browser storage.";
@@ -1392,7 +1392,7 @@
         );
       }
 
-      openModal(isEs() ? "Apariencia de LabWatch" : "LabWatch Appearance", [body], [
+      openModal(isEs() ? "Apariencia de AulaWatch" : "AulaWatch Appearance", [body], [
         { label: isEs() ? "Cerrar" : "Close", cls: "primary", onClick: closeModal },
       ]);
     };
@@ -1433,7 +1433,7 @@
 
     $("room_select").addEventListener("change", () => {
       CURRENT_ROOM_ID = $("room_select").value;
-      localStorage.setItem("labwatch_room", CURRENT_ROOM_ID);
+      localStorage.setItem("aulawatch_room", CURRENT_ROOM_ID);
       renderRoom();
     });
 

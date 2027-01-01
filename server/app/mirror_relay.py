@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pure-stdlib bidirectional WebSocket relay for in-session live mirror + input control.
 
-Allows an outbound agent WebSocket (e.g. Windows `labwatch-agent-win.exe` inside the
+Allows an outbound agent WebSocket (e.g. Windows `aulawatch-agent-win.exe` inside the
 active user's desktop session) to stream JPEG frames to a teacher browser WebSocket
-and receive normalized mouse/keyboard input events over labwatch's single HTTPS/WSS `:8443`
+and receive normalized mouse/keyboard input events over aulawatch's single HTTPS/WSS `:8443`
 port — without opening inbound ports on the workstation and without disconnecting the user.
 
 Note on TLS thread-safety: Python's `ssl.SSLSocket` is NOT safe for concurrent

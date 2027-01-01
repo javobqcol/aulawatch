@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Configuration loader for labwatch-server (consumes linux-ad-gpo server.conf defaults)."""
+"""Configuration loader for aulawatch-server (consumes linux-ad-gpo server.conf defaults)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_CORE_CONF = "/etc/linux-ad-gpo/server.conf"
-DEFAULT_LABWATCH_CONF = "/etc/labwatch/server.conf"
-DEFAULT_ADMIN_GROUPS: tuple[str, ...] = ("domain admins", "labwatch-admins")
-DEFAULT_TEACHER_GROUPS: tuple[str, ...] = ("teachers", "docentes", "labwatch-teachers")
+DEFAULT_AULAWATCH_CONF = "/etc/aulawatch/server.conf"
+DEFAULT_ADMIN_GROUPS: tuple[str, ...] = ("domain admins", "aulawatch-admins")
+DEFAULT_TEACHER_GROUPS: tuple[str, ...] = ("teachers", "docentes", "aulawatch-teachers")
 GROUP_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$")
 
 
@@ -96,7 +96,7 @@ def save_access_groups_override(state_dir: str | Path, admin_groups: list[str], 
 
 
 @dataclass
-class LabwatchConfig:
+class AulawatchConfig:
     org_name: str = "Organization"
     domain: str = "ad.example.internal"
     realm: str = "AD.EXAMPLE.INTERNAL"
@@ -107,20 +107,20 @@ class LabwatchConfig:
     bind_host: str = "0.0.0.0"
     port: int = 8443
     tls_enabled: bool = True
-    tls_cert: str = "/etc/labwatch/pki/server.crt"
-    tls_key: str = "/etc/labwatch/pki/server.key"
+    tls_cert: str = "/etc/aulawatch/pki/server.crt"
+    tls_key: str = "/etc/aulawatch/pki/server.key"
     ca_cert: str = "/etc/linux-ad-gpo/pki/ca.pem"
-    ldap_ca_cert: str = "/etc/labwatch/pki/samba-ca.pem"
+    ldap_ca_cert: str = "/etc/aulawatch/pki/samba-ca.pem"
 
     core_api_url: str = "https://127.0.0.1:8760"
-    core_token_file: str = "/etc/labwatch/core-read.token"
-    agent_token_file: str = "/etc/labwatch/agent.token"
-    session_secret_file: str = "/etc/labwatch/session.secret"
+    core_token_file: str = "/etc/aulawatch/core-read.token"
+    agent_token_file: str = "/etc/aulawatch/agent.token"
+    session_secret_file: str = "/etc/aulawatch/session.secret"
 
-    rooms_file: str = "/etc/labwatch/rooms.json"
-    state_dir: str = "/var/lib/labwatch"
-    screens_dir: str = "/run/labwatch/screens"
-    audit_log: str = "/var/log/labwatch/audit.jsonl"
+    rooms_file: str = "/etc/aulawatch/rooms.json"
+    state_dir: str = "/var/lib/aulawatch"
+    screens_dir: str = "/run/aulawatch/screens"
+    audit_log: str = "/var/log/aulawatch/audit.jsonl"
     portal_dir: str = str(Path(__file__).resolve().parent.parent / "portal")
     novnc_dir: str = "/usr/share/novnc"
     vnc_port: int = 5920
@@ -140,9 +140,9 @@ class LabwatchConfig:
         cls,
         conf_path: str | Path | None = None,
         core_conf_path: str | Path | None = None,
-    ) -> "LabwatchConfig":
+    ) -> "AulawatchConfig":
         core_raw = parse_kv_file(core_conf_path or os.environ.get("LINUX_AD_GPO_CONF", DEFAULT_CORE_CONF))
-        raw = parse_kv_file(conf_path or os.environ.get("LABWATCH_CONF", DEFAULT_LABWATCH_CONF))
+        raw = parse_kv_file(conf_path or os.environ.get("AULAWATCH_CONF", DEFAULT_AULAWATCH_CONF))
 
         def get(key: str, default: str = "") -> str:
             return raw.get(key) or core_raw.get(key) or default
@@ -157,7 +157,7 @@ class LabwatchConfig:
         gpo_scheme = "http" if get("GPO_API_TLS", "1") == "0" else "https"
         default_core_url = f"{gpo_scheme}://127.0.0.1:{gpo_port}"
 
-        state_dir = raw.get("STATE_DIR", "/var/lib/labwatch")
+        state_dir = raw.get("STATE_DIR", "/var/lib/aulawatch")
         admin_groups = _split_csv(raw.get("ADMIN_GROUPS", ""), DEFAULT_ADMIN_GROUPS)
         teacher_groups = _split_csv(raw.get("TEACHER_GROUPS", ""), DEFAULT_TEACHER_GROUPS)
         override = load_access_groups_override(state_dir)
@@ -172,21 +172,21 @@ class LabwatchConfig:
             dc_fqdn=dc_fqdn,
             ldap_url=raw.get("LDAP_URL", f"ldaps://{dc_fqdn}:636"),
             ldap_starttls=raw.get("LDAP_STARTTLS", "0") == "1",
-            bind_host=raw.get("LABWATCH_BIND", "0.0.0.0"),
-            port=int(raw.get("LABWATCH_PORT", "8443")),
-            tls_enabled=raw.get("LABWATCH_TLS", "1") != "0",
-            tls_cert=raw.get("TLS_CERT", "/etc/labwatch/pki/server.crt"),
-            tls_key=raw.get("TLS_KEY", "/etc/labwatch/pki/server.key"),
+            bind_host=raw.get("AULAWATCH_BIND", "0.0.0.0"),
+            port=int(raw.get("AULAWATCH_PORT", "8443")),
+            tls_enabled=raw.get("AULAWATCH_TLS", "1") != "0",
+            tls_cert=raw.get("TLS_CERT", "/etc/aulawatch/pki/server.crt"),
+            tls_key=raw.get("TLS_KEY", "/etc/aulawatch/pki/server.key"),
             ca_cert=raw.get("CA_CERT", "/etc/linux-ad-gpo/pki/ca.pem"),
-            ldap_ca_cert=raw.get("LDAP_CA_CERT", "/etc/labwatch/pki/samba-ca.pem"),
+            ldap_ca_cert=raw.get("LDAP_CA_CERT", "/etc/aulawatch/pki/samba-ca.pem"),
             core_api_url=raw.get("CORE_API_URL", default_core_url).rstrip("/"),
-            core_token_file=raw.get("CORE_TOKEN_FILE", "/etc/labwatch/core-read.token"),
-            agent_token_file=raw.get("AGENT_TOKEN_FILE", "/etc/labwatch/agent.token"),
-            session_secret_file=raw.get("SESSION_SECRET_FILE", "/etc/labwatch/session.secret"),
-            rooms_file=raw.get("ROOMS_FILE", "/etc/labwatch/rooms.json"),
+            core_token_file=raw.get("CORE_TOKEN_FILE", "/etc/aulawatch/core-read.token"),
+            agent_token_file=raw.get("AGENT_TOKEN_FILE", "/etc/aulawatch/agent.token"),
+            session_secret_file=raw.get("SESSION_SECRET_FILE", "/etc/aulawatch/session.secret"),
+            rooms_file=raw.get("ROOMS_FILE", "/etc/aulawatch/rooms.json"),
             state_dir=state_dir,
-            screens_dir=raw.get("SCREENS_DIR", "/run/labwatch/screens"),
-            audit_log=raw.get("AUDIT_LOG", "/var/log/labwatch/audit.jsonl"),
+            screens_dir=raw.get("SCREENS_DIR", "/run/aulawatch/screens"),
+            audit_log=raw.get("AUDIT_LOG", "/var/log/aulawatch/audit.jsonl"),
             portal_dir=raw.get("PORTAL_DIR", str(Path(__file__).resolve().parent.parent / "portal")),
             novnc_dir=raw.get("NOVNC_DIR", "/usr/share/novnc"),
             vnc_port=int(raw.get("VNC_PORT", "5920")),

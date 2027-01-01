@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Optional Classroom Starter Preset for labwatch (Extension #1 on linux-ad-gpo).
+# Optional Classroom Starter Preset for aulawatch (Extension #1 on linux-ad-gpo).
 #
 # Safety rule:
 #   - If the domain already has GPO policies configured, assumes an experienced admin
 #     manages the domain and does NOTHING (skips automatically unless --force is passed).
 #   - On a clean domain (0 GPOs), explains exactly what will be created and asks [y/N]
 #     (or runs non-interactively with --yes).
-#   - Removable cleanly at any time with --clean (only deletes labwatch-* preset objects).
+#   - Removable cleanly at any time with --clean (only deletes aulawatch-* preset objects).
 
 set -euo pipefail
 
 CORE_CONF="${LINUX_AD_GPO_CONF:-/etc/linux-ad-gpo/server.conf}"
-PRESET_TAG="[labwatch-preset]"
+PRESET_TAG="[aulawatch-preset]"
 MODE="apply"
 AUTO_YES=0
 FORCE=0
@@ -24,7 +24,7 @@ Usage: sudo ./server/scripts/apply-classroom-preset.sh [options]
 Options:
   --yes, -y    Apply without interactive confirmation (still skips if GPOs exist unless --force)
   --force      Apply even if existing GPO policies are present (never overwrites existing GPOs)
-  --clean      Remove ONLY objects created by this preset (labwatch-* GPOs & tagged AD objects)
+  --clean      Remove ONLY objects created by this preset (aulawatch-* GPOs & tagged AD objects)
   -h, --help   Show this help
 EOF_USAGE
 }
@@ -51,8 +51,8 @@ POLICIES_DIR="${SYSVOL_GPO_DIR}/policies"
 LINKS_FILE="${SYSVOL_GPO_DIR}/links.json"
 
 if [ "$MODE" = "clean" ]; then
-    echo "==> Removing LabWatch Classroom Starter Preset objects (${PRESET_TAG})..."
-    rm -f "${POLICIES_DIR}"/labwatch-*.json 2>/dev/null || true
+    echo "==> Removing AulaWatch Classroom Starter Preset objects (${PRESET_TAG})..."
+    rm -f "${POLICIES_DIR}"/aulawatch-*.json 2>/dev/null || true
     if [ -f "$LINKS_FILE" ]; then
         python3 - "$LINKS_FILE" << 'PYCLEAN'
 import json, sys
@@ -62,11 +62,11 @@ try:
     links = json.loads(p.read_text(encoding="utf-8"))
 except Exception:
     links = []
-links = [l for l in links if not str(l.get("gpo_id", "")).startswith("labwatch-")]
+links = [l for l in links if not str(l.get("gpo_id", "")).startswith("aulawatch-")]
 p.write_text(json.dumps(links, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 PYCLEAN
     fi
-    echo "✔ Removed labwatch-* preset policies and links (existing domain policies untouched)."
+    echo "✔ Removed aulawatch-* preset policies and links (existing domain policies untouched)."
     exit 0
 fi
 
@@ -87,18 +87,18 @@ if [ "$AUTO_YES" = "0" ]; then
     cat << 'EOF_INFO'
 
 ╭──────────────────────────────────────────────────────────────────────╮
-│ Optional: LabWatch Classroom Starter Preset (Clean Domain Detected)  │
+│ Optional: AulaWatch Classroom Starter Preset (Clean Domain Detected)  │
 │                                                                      │
 │ Ready-to-use classroom defaults (zero manual GPO setup required):    │
 │  • OUs:     OU=Classrooms,OU=Workstations · OU=Teachers · OU=Students│
 │  • Groups:  Teachers (Portal access) · Students                      │
 │  • GPOs:                                                             │
-│     1. labwatch-classroom-workstations (Machine):                    │
+│     1. aulawatch-classroom-workstations (Machine):                    │
 │        No auto-sleep, low-overhead KWin, 15m screen timeout          │
-│     2. labwatch-students-desktop (User):                             │
+│     2. aulawatch-students-desktop (User):                             │
 │        Block terminal/Discover/Settings/USB/incognito, SafeSearch,   │
 │        disable DoH, clean Downloads & Trash on login                 │
-│     3. labwatch-teachers-desktop (User):                             │
+│     3. aulawatch-teachers-desktop (User):                             │
 │        Unrestricted teacher desktop                                  │
 │  • Safe & reversible anytime with: apply-classroom-preset.sh --clean │
 ╰──────────────────────────────────────────────────────────────────────╯
@@ -115,7 +115,7 @@ EOF_INFO
     esac
 fi
 
-echo "==> Applying LabWatch Classroom Starter Preset..."
+echo "==> Applying AulaWatch Classroom Starter Preset..."
 mkdir -p "$POLICIES_DIR"
 
 python3 - "$POLICIES_DIR" "$LINKS_FILE" "$PRESET_TAG" << 'PYPRESET'
@@ -146,15 +146,15 @@ for ou_rel, desc in (
     run_samba(["samba-tool", "ou", "create", ou_rel, f"--description={desc}"])
 
 for grp, desc in (
-    ("Teachers", f"Classroom Teachers with LabWatch Portal access {tag}"),
+    ("Teachers", f"Classroom Teachers with AulaWatch Portal access {tag}"),
     ("Students", f"Classroom Students {tag}"),
 ):
     run_samba(["samba-tool", "group", "add", grp, "--groupou=OU=Groups", f"--description={desc}"])
 
-# 2. Write labwatch-* starter GPOs without touching any existing policy file
+# 2. Write aulawatch-* starter GPOs without touching any existing policy file
 preset_gpos = {
-    "labwatch-classroom-workstations": {
-        "name": "LabWatch - Classroom Workstations (Machine)",
+    "aulawatch-classroom-workstations": {
+        "name": "AulaWatch - Classroom Workstations (Machine)",
         "scope": "machine",
         "rules": {
             "disable_baloo": True,
@@ -164,8 +164,8 @@ preset_gpos = {
             "disable_tty": True,
         },
     },
-    "labwatch-students-desktop": {
-        "name": "LabWatch - Students Managed Desktop (User)",
+    "aulawatch-students-desktop": {
+        "name": "AulaWatch - Students Managed Desktop (User)",
         "scope": "user",
         "rules": {
             "kiosk_unlocked_desktop": True,
@@ -185,8 +185,8 @@ preset_gpos = {
             "disable_doh": True,
         },
     },
-    "labwatch-teachers-desktop": {
-        "name": "LabWatch - Teachers Unrestricted Desktop (User)",
+    "aulawatch-teachers-desktop": {
+        "name": "AulaWatch - Teachers Unrestricted Desktop (User)",
         "scope": "user",
         "rules": {
             "kiosk_unlocked_desktop": False,
@@ -222,9 +222,9 @@ if links_file.is_file():
 
 existing = {(str(l.get("target_type")).lower(), str(l.get("target_id")).lower(), str(l.get("gpo_id"))) for l in links}
 desired_links = [
-    ("ou", "ou=classrooms,ou=workstations", "OU=Classrooms,OU=Workstations", "labwatch-classroom-workstations"),
-    ("group", "students", "Students", "labwatch-students-desktop"),
-    ("group", "teachers", "Teachers", "labwatch-teachers-desktop"),
+    ("ou", "ou=classrooms,ou=workstations", "OU=Classrooms,OU=Workstations", "aulawatch-classroom-workstations"),
+    ("group", "students", "Students", "aulawatch-students-desktop"),
+    ("group", "teachers", "Teachers", "aulawatch-teachers-desktop"),
 ]
 ts = int(time.time() * 1000)
 for idx, (ttype, tid, tlabel, gid) in enumerate(desired_links):
@@ -240,4 +240,4 @@ for idx, (ttype, tid, tlabel, gid) in enumerate(desired_links):
 links_file.write_text(json.dumps(links, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 PYPRESET
 
-echo "✔ LabWatch Classroom Starter Preset applied."
+echo "✔ AulaWatch Classroom Starter Preset applied."

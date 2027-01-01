@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Contract v1 non-destructive workstation hooks for labwatch.
+"""Contract v1 non-destructive workstation hooks for aulawatch.
 
 Integrates exclusively via linux-ad-gpo *.d/ extension hooks:
-  1. XDG layer:       /run/labwatch/xdg/$USER/kdeglobals (registered in xdg-layers.d/20-labwatch.conf)
-  2. Browsers:        Chrome/Chromium/Brave/Edge 20-labwatch.json + firefox-policies.d/20-labwatch.json
-  3. Exec guards:     /run/linux-ad-gpo/guards/$USER/konsole.labwatch (never touches *.core)
-  4. Polkit USB:      /run/labwatch/state.json consumed by 20-labwatch-usb.rules
-  5. Core inventory:  /run/linux-ad-gpo/inventory.d/labwatch.json
+  1. XDG layer:       /run/aulawatch/xdg/$USER/kdeglobals (registered in xdg-layers.d/20-aulawatch.conf)
+  2. Browsers:        Chrome/Chromium/Brave/Edge 20-aulawatch.json + firefox-policies.d/20-aulawatch.json
+  3. Exec guards:     /run/linux-ad-gpo/guards/$USER/konsole.aulawatch (never touches *.core)
+  4. Polkit USB:      /run/aulawatch/state.json consumed by 20-aulawatch-usb.rules
+  5. Core inventory:  /run/linux-ad-gpo/inventory.d/aulawatch.json
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _to_firefox_pattern(entry: str) -> str:
     return f"*://*.{dom}/*"
 
 
-def build_labwatch_browser_policies(mode: str, allowlist: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+def build_aulawatch_browser_policies(mode: str, allowlist: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build (chrome_20_policy, firefox_20_policy) for normal / exam / attention."""
     m = str(mode or "normal").lower()
     if m == "exam":
@@ -151,7 +151,7 @@ def close_user_browsers_for_exam(active_user: str, *, delay_sec: float = EXAM_CL
             kwargs["group"] = gid
         try:
             subprocess.run(
-                [notify_bin, "--app-name=LabWatch", "--urgency=critical", tr("exam_title"), tr("exam_body")],
+                [notify_bin, "--app-name=AulaWatch", "--urgency=critical", tr("exam_title"), tr("exam_body")],
                 **kwargs,
             )
         except Exception:
@@ -181,7 +181,7 @@ def apply_system_hooks(
     allowlist = policy.get("exam_allowlist") if isinstance(policy.get("exam_allowlist"), list) else []
     restricted = mode in ("exam", "attention")
 
-    # Hook #1: XDG overlay under /run/labwatch/xdg/$USER (higher priority than 50-core.conf)
+    # Hook #1: XDG overlay under /run/aulawatch/xdg/$USER (higher priority than 50-core.conf)
     if active_user and active_user not in ("root", "sddm", "plasmalogin"):
         udir = config.xdg_base / active_user
         kdeg = udir / "kdeglobals"
@@ -201,8 +201,8 @@ def apply_system_hooks(
         else:
             kdeg.unlink(missing_ok=True)
 
-        # Hook #3: Non-destructive execution guard (/run/linux-ad-gpo/guards/$USER/konsole.labwatch)
-        guard_file = config.core_guards_base / active_user / "konsole.labwatch"
+        # Hook #3: Non-destructive execution guard (/run/linux-ad-gpo/guards/$USER/konsole.aulawatch)
+        guard_file = config.core_guards_base / active_user / "konsole.aulawatch"
         if restricted:
             guard_file.parent.mkdir(parents=True, exist_ok=True)
             msg = "Terminal is disabled during Exam Mode." if mode == "exam" else "Workstation is in Attention Mode."
@@ -210,21 +210,21 @@ def apply_system_hooks(
         else:
             guard_file.unlink(missing_ok=True)
 
-    # Hook #2: Managed browser overrides (20-labwatch.json + Firefox drop-in merge)
-    chrome_pol, ff_pol = build_labwatch_browser_policies(mode, allowlist)
+    # Hook #2: Managed browser overrides (20-aulawatch.json + Firefox drop-in merge)
+    chrome_pol, ff_pol = build_aulawatch_browser_policies(mode, allowlist)
     chrome_txt = json.dumps(chrome_pol, indent=2, ensure_ascii=False) + "\n"
     for cdir in config.chrome_policy_dirs:
         p = Path(cdir)
         if p.is_dir():
-            _write_atomic(p / "20-labwatch.json", chrome_txt, mode=0o644)
+            _write_atomic(p / "20-aulawatch.json", chrome_txt, mode=0o644)
 
-    ff_dropin = config.core_firefox_dropin_dir / "20-labwatch.json"
+    ff_dropin = config.core_firefox_dropin_dir / "20-aulawatch.json"
     ff_txt = json.dumps(ff_pol, indent=2, ensure_ascii=False) + "\n"
     ff_changed = _write_atomic(ff_dropin, ff_txt, mode=0o644)
     if ff_changed and os.path.isfile(config.merge_firefox_bin):
         subprocess.run([config.merge_firefox_bin], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
 
-    # Hook #4 + session state: /run/labwatch/state.json (read by Polkit 20-labwatch-usb.rules & session agent)
+    # Hook #4 + session state: /run/aulawatch/state.json (read by Polkit 20-aulawatch-usb.rules & session agent)
     state_payload = {
         "room_id": str(policy.get("room_id") or "default"),
         "room_name": str(policy.get("room_name") or ""),
@@ -236,7 +236,7 @@ def apply_system_hooks(
     }
     _write_atomic(config.state_file, json.dumps(state_payload, indent=2, ensure_ascii=False) + "\n", mode=0o644)
 
-    # Hook #5: Core inventory snippet (/run/linux-ad-gpo/inventory.d/labwatch.json)
+    # Hook #5: Core inventory snippet (/run/linux-ad-gpo/inventory.d/aulawatch.json)
     inv_snippet = {
         "version": AGENT_VERSION,
         "room_id": state_payload["room_id"],
@@ -244,7 +244,7 @@ def apply_system_hooks(
         "mode": mode,
     }
     _write_atomic(
-        config.core_inventory_dropin_dir / "labwatch.json",
+        config.core_inventory_dropin_dir / "aulawatch.json",
         json.dumps(inv_snippet, indent=2, ensure_ascii=False) + "\n",
         mode=0o644,
     )

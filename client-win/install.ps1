@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Installs labwatch-agent-win.exe on Windows 10/11 and registers a per-user logon task.
+# Installs aulawatch-agent-win.exe on Windows 10/11 and registers a per-user logon task.
 param(
     [Parameter(Mandatory=$true)][string]$ServerUrl,
     [Parameter(Mandatory=$true)][string]$Token,
@@ -10,13 +10,13 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$InstallDir = "$env:ProgramData\LabWatch"
-$ExeDest = Join-Path $InstallDir "labwatch-agent-win.exe"
+$InstallDir = "$env:ProgramData\AulaWatch"
+$ExeDest = Join-Path $InstallDir "aulawatch-agent-win.exe"
 $CfgDest = Join-Path $InstallDir "agent.json"
-$TaskName = "LabWatchSessionAgent"
+$TaskName = "AulaWatchSessionAgent"
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item -Force -Path (Join-Path $PSScriptRoot "labwatch-agent-win.exe") -Destination $ExeDest
+Copy-Item -Force -Path (Join-Path $PSScriptRoot "aulawatch-agent-win.exe") -Destination $ExeDest
 
 $CaDest = ""
 if ($CaCert -and (Test-Path $CaCert)) {
@@ -43,7 +43,7 @@ icacls $InstallDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:
 $sessionArg = "--config `"$CfgDest`""
 if ($SplitSystem) {
     $sessionArg = "--config `"$CfgDest`" --mode session"
-    $SysTaskName = "LabWatchSystemAgent"
+    $SysTaskName = "AulaWatchSystemAgent"
     $sysAction = New-ScheduledTaskAction -Execute $ExeDest -Argument "--config `"$CfgDest`" --mode system"
     $sysTrigger = New-ScheduledTaskTrigger -AtStartup
     $sysPrincipal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount -RunLevel Highest
@@ -62,8 +62,8 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -ErrorAction Stop | Out-Null
 Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-if (-not (Get-Process -Name "labwatch-agent-win" -ErrorAction SilentlyContinue)) {
+if (-not (Get-Process -Name "aulawatch-agent-win" -ErrorAction SilentlyContinue)) {
     Start-Process -FilePath $ExeDest -ArgumentList "--config `"$CfgDest`""
 }
 
-Write-Host "OK: LabWatch Windows Agent installed and scheduled ($TaskName)." -ForegroundColor Green
+Write-Host "OK: AulaWatch Windows Agent installed and scheduled ($TaskName)." -ForegroundColor Green

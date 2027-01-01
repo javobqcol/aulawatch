@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Multi-Room classroom isolation engine for labwatch."""
+"""Multi-Room classroom isolation engine for aulawatch."""
 
 from __future__ import annotations
 
@@ -424,7 +424,7 @@ class RoomManager:
             return True
 
     def evaluate_host_policy(self, host: str, host_ou: str = "") -> dict[str, Any]:
-        """Return effective policy JSON consumed by labwatch-agent on a workstation."""
+        """Return effective policy JSON consumed by aulawatch-agent on a workstation."""
         h_up = str(host or "").strip().upper()
         room = self.resolve_host_room(h_up, host_ou)
         with self._lock:

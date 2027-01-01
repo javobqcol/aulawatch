@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for labwatch client agent Contract v1 *.d/ hooks and Plasma 6 logout safety."""
+"""Unit tests for aulawatch client agent Contract v1 *.d/ hooks and Plasma 6 logout safety."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from agent.heartbeat import run_check_usb  # noqa: E402
 from agent.hooks import apply_system_hooks  # noqa: E402
 
 
-class TestLabwatchClientHooks(unittest.TestCase):
+class TestAulawatchClientHooks(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name)
@@ -64,23 +64,23 @@ class TestLabwatchClientHooks(unittest.TestCase):
         self.assertTrue(kdeg.is_file())
         self.assertIn("shell_access[$i]=false", kdeg.read_text(encoding="utf-8"))
 
-        # Hook #2: Chrome 20-labwatch.json + Firefox 20-labwatch.json
-        chrome_20 = json.loads((Path(self.cfg.chrome_policy_dirs[0]) / "20-labwatch.json").read_text(encoding="utf-8"))
+        # Hook #2: Chrome 20-aulawatch.json + Firefox 20-aulawatch.json
+        chrome_20 = json.loads((Path(self.cfg.chrome_policy_dirs[0]) / "20-aulawatch.json").read_text(encoding="utf-8"))
         self.assertEqual(chrome_20["URLBlocklist"], ["*"])
         self.assertEqual(chrome_20["URLAllowlist"], ["moodle.school.edu", "https://docs.python.org"])
-        ff_20 = json.loads((self.cfg.core_firefox_dropin_dir / "20-labwatch.json").read_text(encoding="utf-8"))
+        ff_20 = json.loads((self.cfg.core_firefox_dropin_dir / "20-aulawatch.json").read_text(encoding="utf-8"))
         self.assertEqual(ff_20["WebsiteFilter"]["Block"], ["<all_urls>"])
 
-        # Hook #3: konsole.labwatch created alongside konsole.core
-        lw_guard = self.cfg.core_guards_base / user / "konsole.labwatch"
+        # Hook #3: konsole.aulawatch created alongside konsole.core
+        lw_guard = self.cfg.core_guards_base / user / "konsole.aulawatch"
         self.assertTrue(lw_guard.is_file())
         self.assertTrue(core_guard.is_file())
 
         # Hook #4: Polkit USB helper exits 1 in exam mode
         self.assertEqual(run_check_usb(self.cfg), 1)
 
-        # Hook #5: Core inventory.d/labwatch.json telemetry
-        inv = json.loads((self.cfg.core_inventory_dropin_dir / "labwatch.json").read_text(encoding="utf-8"))
+        # Hook #5: Core inventory.d/aulawatch.json telemetry
+        inv = json.loads((self.cfg.core_inventory_dropin_dir / "aulawatch.json").read_text(encoding="utf-8"))
         self.assertEqual(inv["room_id"], "lab1")
         self.assertEqual(inv["mode"], "exam")
 
@@ -91,9 +91,9 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         self.assertFalse(kdeg.exists())
         self.assertFalse(lw_guard.exists())
-        self.assertTrue(core_guard.is_file(), "labwatch must never delete core *.core guards")
-        self.assertEqual(json.loads((Path(self.cfg.chrome_policy_dirs[0]) / "20-labwatch.json").read_text(encoding="utf-8")), {})
-        self.assertEqual(json.loads((self.cfg.core_firefox_dropin_dir / "20-labwatch.json").read_text(encoding="utf-8")), {})
+        self.assertTrue(core_guard.is_file(), "aulawatch must never delete core *.core guards")
+        self.assertEqual(json.loads((Path(self.cfg.chrome_policy_dirs[0]) / "20-aulawatch.json").read_text(encoding="utf-8")), {})
+        self.assertEqual(json.loads((self.cfg.core_firefox_dropin_dir / "20-aulawatch.json").read_text(encoding="utf-8")), {})
         self.assertEqual(run_check_usb(self.cfg), 0)
 
     def test_plasma6_clean_logout_unit_rule(self) -> None:
@@ -104,17 +104,17 @@ class TestLabwatchClientHooks(unittest.TestCase):
         self.assertNotIn("PartOf=graphical-session.target", svc_block)
         self.assertIn("PartOf=graphical-session.target", tmr_block)
 
-    def test_client_uninstall_removes_only_labwatch_hooks(self) -> None:
-        """client/uninstall.sh must clean all 5 labwatch hooks and never remove Core-owned files."""
+    def test_client_uninstall_removes_only_aulawatch_hooks(self) -> None:
+        """client/uninstall.sh must clean all 5 aulawatch hooks and never remove Core-owned files."""
         uninstall = (REPO_ROOT / "client" / "uninstall.sh").read_text(encoding="utf-8")
         for expected in (
-            "/etc/linux-ad-gpo/xdg-layers.d/20-labwatch.conf",
-            "/etc/opt/chrome/policies/managed/20-labwatch.json",
-            "/run/linux-ad-gpo/firefox-policies.d/20-labwatch.json",
+            "/etc/linux-ad-gpo/xdg-layers.d/20-aulawatch.conf",
+            "/etc/opt/chrome/policies/managed/20-aulawatch.json",
+            "/run/linux-ad-gpo/firefox-policies.d/20-aulawatch.json",
             "linux-ad-gpo-merge-firefox",
-            "*.labwatch",
-            "/etc/polkit-1/rules.d/20-labwatch-usb.rules",
-            "/run/linux-ad-gpo/inventory.d/labwatch.json",
+            "*.aulawatch",
+            "/etc/polkit-1/rules.d/20-aulawatch-usb.rules",
+            "/run/linux-ad-gpo/inventory.d/aulawatch.json",
         ):
             self.assertIn(expected, uninstall)
         for forbidden_rm in (
@@ -126,7 +126,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
             self.assertNotIn(forbidden_rm, uninstall)
 
     def test_remote_vnc_krfbrc_and_lifecycle(self) -> None:
-        """On-demand krfb controller writes 0600 ephemeral krfbrc, uses app-org.kde.krfb@labwatch, and cleans up."""
+        """On-demand krfb controller writes 0600 ephemeral krfbrc, uses app-org.kde.krfb@aulawatch, and cleans up."""
         from agent.remote_vnc import (
             REMOTE_DIRECTIVE_FILE,
             UNIT_NAME,
@@ -173,7 +173,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
              mock.patch("agent.remote_vnc.subprocess.run", side_effect=_fake_run):
             self.assertTrue(sync_remote_vnc(rt))
 
-        rc_file = rt / "labwatch-vnc" / "krfbrc"
+        rc_file = rt / "aulawatch-vnc" / "krfbrc"
         self.assertTrue(rc_file.is_file())
         self.assertEqual(rc_file.stat().st_mode & 0o777, 0o600)
         self.assertTrue(any("PermissionStore.SetPermission" in " ".join(c) and "org.kde.krfb" in c for c in calls))
@@ -183,7 +183,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
         (rt / REMOTE_DIRECTIVE_FILE).unlink()
         with mock.patch("agent.remote_vnc.subprocess.run", side_effect=_fake_run):
             self.assertFalse(sync_remote_vnc(rt))
-        self.assertFalse((rt / "labwatch-vnc").exists())
+        self.assertFalse((rt / "aulawatch-vnc").exists())
 
     def test_attention_overlay_runs_in_separate_systemd_user_unit(self) -> None:
         """Attention overlay must launch via systemd-run --user so oneshot cgroup cleanup never kills it."""
@@ -316,21 +316,21 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         ext_dir = REPO_ROOT / "client" / "agent" / "gnome_extension"
         meta = json.loads((ext_dir / "metadata.json").read_text(encoding="utf-8"))
-        self.assertEqual(meta["uuid"], "labwatch-capture@labwatch")
+        self.assertEqual(meta["uuid"], "aulawatch-capture@aulawatch")
         self.assertIn("45", meta["shell-version"])
         js_src = (ext_dir / "extension.js").read_text(encoding="utf-8")
-        self.assertIn("org.labwatch.Capture", js_src)
+        self.assertIn("org.aulawatch.Capture", js_src)
         self.assertIn("/tmp/lw_cap_", js_src)
         self.assertIn("GLib.Variant", js_src)
 
         uninstall = (REPO_ROOT / "client" / "uninstall.sh").read_text(encoding="utf-8")
-        self.assertIn("/usr/share/gnome-shell/extensions/labwatch-capture@labwatch", uninstall)
+        self.assertIn("/usr/share/gnome-shell/extensions/aulawatch-capture@aulawatch", uninstall)
 
         png_out = self.base / "screen.png"
         png_out.write_bytes(b"\x89PNG\r\n\x1a\nFAKE")
 
         def fake_gdbus(cmd, **_kwargs):
-            self.assertIn("org.labwatch.Capture.Screenshot", cmd)
+            self.assertIn("org.aulawatch.Capture.Screenshot", cmd)
             return mock.MagicMock(returncode=0, stdout="(true,)\n")
 
         with mock.patch("agent.capture.shutil.which", return_value="/usr/bin/gdbus"), \
@@ -368,20 +368,20 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         rt = self.base / "rt_bc"
         rt.mkdir()
-        (rt / "labwatch-broadcast.json").write_text(json.dumps({"id": "b1", "kind": "message", "value": "Hola"}), encoding="utf-8")
+        (rt / "aulawatch-broadcast.json").write_text(json.dumps({"id": "b1", "kind": "message", "value": "Hola"}), encoding="utf-8")
         with mock.patch("agent.session_agent.shutil.which", return_value="/usr/bin/notify-send"), \
              mock.patch("agent.session_agent.subprocess.run") as m_run:
             self.assertTrue(handle_broadcast_directive(rt))
             self.assertFalse(handle_broadcast_directive(rt))  # same id -> never repeats
             m_run.assert_called_once()
 
-        (rt / "labwatch-broadcast.json").write_text(json.dumps({"id": "b2", "kind": "url", "value": "file:///etc/passwd"}), encoding="utf-8")
+        (rt / "aulawatch-broadcast.json").write_text(json.dumps({"id": "b2", "kind": "url", "value": "file:///etc/passwd"}), encoding="utf-8")
         with mock.patch("agent.session_agent.shutil.which", return_value="/usr/bin/xdg-open"), \
              mock.patch("agent.session_agent.subprocess.Popen") as m_pop:
             self.assertFalse(handle_broadcast_directive(rt))
             m_pop.assert_not_called()
 
-        (rt / "labwatch-broadcast.json").write_text(json.dumps({"id": "b3", "kind": "url", "value": "https://example.org"}), encoding="utf-8")
+        (rt / "aulawatch-broadcast.json").write_text(json.dumps({"id": "b3", "kind": "url", "value": "https://example.org"}), encoding="utf-8")
         with mock.patch("agent.session_agent.shutil.which", return_value="/usr/bin/xdg-open"), \
              mock.patch("agent.session_agent.subprocess.Popen") as m_pop:
             self.assertTrue(handle_broadcast_directive(rt))
@@ -454,7 +454,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
             "protocol": "rdp",
             "ticket_id": "t-grd-rdp-1",
             "port": 3389,
-            "username": "labwatch",
+            "username": "aulawatch",
             "password": "RdpPassword12",
             "view_only": False,
         }), encoding="utf-8")
@@ -482,7 +482,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
         flat = [" ".join(c) for c in calls]
         self.assertTrue(any("rdp set-port 3389" in s for s in flat))
         self.assertTrue(any("rdp set-auth-methods credentials" in s for s in flat))
-        self.assertTrue(any("rdp set-credentials labwatch RdpPassword12" in s for s in flat))
+        self.assertTrue(any("rdp set-credentials aulawatch RdpPassword12" in s for s in flat))
         self.assertTrue(any("rdp disable-view-only" in s for s in flat))
         self.assertTrue(any("rdp enable" in s for s in flat))
         self.assertTrue(any("restart gnome-remote-desktop.service" in s for s in flat))
@@ -504,7 +504,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         rt = Path(self.tmp.name) / "rt-logout"
         rt.mkdir()
-        (rt / "labwatch-logout.json").write_text(json.dumps({
+        (rt / "aulawatch-logout.json").write_text(json.dumps({
             "id": "lo-1",
             "warn_sec": 60,
             "remaining_sec": 55,
@@ -527,7 +527,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
             self.assertIn("notify-send", calls[0][0])
 
             # Countdown finishes -> executes loginctl terminate-session once when no DE helper
-            (rt / "labwatch-logout.json").write_text(json.dumps({
+            (rt / "aulawatch-logout.json").write_text(json.dumps({
                 "id": "lo-1",
                 "warn_sec": 60,
                 "remaining_sec": 0,
@@ -539,7 +539,7 @@ class TestLabwatchClientHooks(unittest.TestCase):
 
         # KDE Plasma prefers graceful qdbus6 org.kde.Shutdown /Shutdown logout over loginctl
         calls.clear()
-        (rt / "labwatch-logout.json").write_text(json.dumps({
+        (rt / "aulawatch-logout.json").write_text(json.dumps({
             "id": "lo-kde",
             "warn_sec": 60,
             "remaining_sec": 0,

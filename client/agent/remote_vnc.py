@@ -2,9 +2,9 @@
 """On-demand KDE Plasma 6 Wayland/X11 VNC session controller via krfb + XDG PermissionStore.
 
 Runs inside the graphical user session (never mutates ~/.config/krfbrc):
-  - Ephemeral config lives in $XDG_RUNTIME_DIR/labwatch-vnc/krfbrc (mode 0600)
+  - Ephemeral config lives in $XDG_RUNTIME_DIR/aulawatch-vnc/krfbrc (mode 0600)
   - Pre-authorizes ONLY 'org.kde.krfb' via org.freedesktop.impl.portal.PermissionStore
-  - Launches via systemd-run --user --unit=app-org.kde.krfb@labwatch so xdg-desktop-portal
+  - Launches via systemd-run --user --unit=app-org.kde.krfb@aulawatch so xdg-desktop-portal
     identifies app_id='org.kde.krfb' without any interactive prompt or wildcard '' grant
   - Stops the transient unit and wipes ephemeral config immediately when session ends
 """
@@ -20,10 +20,10 @@ from typing import Any
 
 from .i18n_util import tr
 
-UNIT_NAME = "app-org.kde.krfb@labwatch.service"
+UNIT_NAME = "app-org.kde.krfb@aulawatch.service"
 GRD_UNIT_NAME = "gnome-remote-desktop.service"
-REMOTE_DIRECTIVE_FILE = "labwatch-remote.json"
-DISPLAY_META_FILE = "labwatch-display.json"
+REMOTE_DIRECTIVE_FILE = "aulawatch-remote.json"
+DISPLAY_META_FILE = "aulawatch-display.json"
 
 
 def is_gnome_session() -> bool:
@@ -83,7 +83,7 @@ def stop_gnome_remote_vnc(runtime_dir: Path) -> None:
         ["systemctl", "--user", "stop", GRD_UNIT_NAME],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
     )
-    vnc_dir = runtime_dir / "labwatch-vnc"
+    vnc_dir = runtime_dir / "aulawatch-vnc"
     if vnc_dir.is_dir():
         shutil.rmtree(vnc_dir, ignore_errors=True)
 
@@ -100,7 +100,7 @@ def stop_gnome_remote_rdp(runtime_dir: Path) -> None:
         ["systemctl", "--user", "stop", GRD_UNIT_NAME],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
     )
-    vnc_dir = runtime_dir / "labwatch-vnc"
+    vnc_dir = runtime_dir / "aulawatch-vnc"
     if vnc_dir.is_dir():
         shutil.rmtree(vnc_dir, ignore_errors=True)
 
@@ -115,7 +115,7 @@ def _generate_ephemeral_rdp_cert(vnc_dir: Path) -> tuple[Path, Path] | None:
     res = subprocess.run(
         [
             openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-            "-days", "1", "-subj", "/CN=labwatch",
+            "-days", "1", "-subj", "/CN=aulawatch",
             "-keyout", str(key_path), "-out", str(cert_path),
         ],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False,
@@ -141,7 +141,7 @@ def _start_gnome_remote_rdp(
     grd = shutil.which("grdctl")
     if not grd:
         return False
-    vnc_dir = runtime_dir / "labwatch-vnc"
+    vnc_dir = runtime_dir / "aulawatch-vnc"
     certs = _generate_ephemeral_rdp_cert(vnc_dir)
     if certs is None:
         return False
@@ -262,7 +262,7 @@ def stop_remote_vnc(runtime_dir: Path) -> None:
         ["systemctl", "--user", "reset-failed", UNIT_NAME],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
     )
-    vnc_dir = runtime_dir / "labwatch-vnc"
+    vnc_dir = runtime_dir / "aulawatch-vnc"
     if vnc_dir.is_dir():
         shutil.rmtree(vnc_dir, ignore_errors=True)
 
@@ -314,7 +314,7 @@ def detect_wayland_display_scale(runtime_dir: Path) -> float:
 
 
 def write_display_meta(runtime_dir: Path) -> float:
-    """Stage Wayland display scale & remote backend in XDG_RUNTIME_DIR/labwatch-display.json."""
+    """Stage Wayland display scale & remote backend in XDG_RUNTIME_DIR/aulawatch-display.json."""
     scale = detect_wayland_display_scale(runtime_dir)
     backend = detect_remote_backend()
     target = runtime_dir / DISPLAY_META_FILE
@@ -349,7 +349,7 @@ def _notify_remote(title: str, body: str) -> None:
         return
     try:
         subprocess.run(
-            [notify, "--app-name=LabWatch", "--urgency=normal", title, body],
+            [notify, "--app-name=AulaWatch", "--urgency=normal", title, body],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
         )
     except Exception:
@@ -362,7 +362,7 @@ def sync_remote_vnc(runtime_dir: Path) -> bool:
     Returns True when a remote session is active, False otherwise.
     """
     directive = read_remote_directive(runtime_dir)
-    vnc_dir = runtime_dir / "labwatch-vnc"
+    vnc_dir = runtime_dir / "aulawatch-vnc"
     ticket_file = vnc_dir / "ticket.id"
     use_gnome = is_gnome_session() and bool(shutil.which("grdctl"))
 
@@ -383,7 +383,7 @@ def sync_remote_vnc(runtime_dir: Path) -> bool:
 
     protocol = str(directive.get("protocol") or "vnc").strip().lower()
     ticket_id = str(directive.get("ticket_id") or "").strip()
-    username = str(directive.get("username") or "labwatch").strip() or "labwatch"
+    username = str(directive.get("username") or "aulawatch").strip() or "aulawatch"
     password = str(directive.get("password") or "")
     port = int(directive.get("port") or (3389 if protocol == "rdp" else 5920))
     allow_control = not bool(directive.get("view_only", False))

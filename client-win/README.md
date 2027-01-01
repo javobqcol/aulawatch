@@ -1,12 +1,12 @@
-# `labwatch-agent-win` (Native Go Windows 10/11 Agent — Experimental)
+# `aulawatch-agent-win` (Native Go Windows 10/11 Agent — Experimental)
 
 > **Status: Experimental.** Verified on Windows 10/11 (Spanish), including live FHD `win-mirror` + `SendInput`. Known limitations: non-admin student accounts cannot modify `HKLM`/USB policies without a future `SYSTEM` service split, and updates are manual or via `deploy-win.sh` (no auto-updater yet).
 
-Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single **~6.9 MB** static executable (`labwatch-agent-win.exe`).
+Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single **~6.9 MB** static executable (`aulawatch-agent-win.exe`).
 
 ## What Works
 - **Heartbeat + active user + live JPEG capture** (DPI-aware `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `GetDeviceCaps`, bilinear downscale, SHA-256 skip-if-unchanged).
-- **Live in-session Remote Control (`win-mirror`)** over LabWatch's single unified WSS `:8443` port — **Full HD**, Win32 `SendInput` mouse/wheel/keyboard (with `KEYEVENTF_UNICODE` for Spanish accents/`ñ`), **zero inbound firewall ports**, and **never disconnects the logged-in student** on Windows 10/11 client editions. *(Legacy `win-rdp` via `guacd` remains available as fallback.)*
+- **Live in-session Remote Control (`win-mirror`)** over AulaWatch's single unified WSS `:8443` port — **Full HD**, Win32 `SendInput` mouse/wheel/keyboard (with `KEYEVENTF_UNICODE` for Spanish accents/`ñ`), **zero inbound firewall ports**, and **never disconnects the logged-in student** on Windows 10/11 client editions. *(Legacy `win-rdp` via `guacd` remains available as fallback.)*
 - **Attention fullscreen overlay** (topmost, updates live, exits cleanly).
 - **Exam Mode** (`HKLM` + `HKCU` Chrome/Edge allowlist policies + `taskkill /F` + clean revert on exit).
 - **Instant broadcast messages** (`MessageBoxW`) and **Open URL** (`http`/`https` validated, auto-`https://`).
@@ -18,16 +18,16 @@ Zero-dependency, pure Go stdlib + Win32 agent compiled from Linux into a single 
 ./client-win/build.sh
 ```
 
-Output: `client-win/dist/labwatch-agent-win.exe`
+Output: `client-win/dist/aulawatch-agent-win.exe`
 
 ## 2. First-Time Install on Windows 10 / 11
 
-Copy `labwatch-agent-win.exe`, `install.ps1`, and (optionally) `ca.pem` into a folder on the Windows machine, then run PowerShell **as Administrator**:
+Copy `aulawatch-agent-win.exe`, `install.ps1`, and (optionally) `ca.pem` into a folder on the Windows machine, then run PowerShell **as Administrator**:
 
 ```powershell
 .\install.ps1 `
   -ServerUrl "https://10.10.0.10:8443" `
-  -Token "<agent.token from /etc/labwatch/agent.token>" `
+  -Token "<agent.token from /etc/aulawatch/agent.token>" `
   -CaCert ".\ca.pem" `
   -Lang "es"
 ```
@@ -49,21 +49,21 @@ Then update and restart the interactive session agent from Linux in **one comman
 ./client-win/deploy-win.sh --host 10.10.0.115 --user estudiante
 ```
 
-*(The script uploads `labwatch-agent-win.exe.new`, stops `LabWatchSessionAgent`, waits for the file handle to release, replaces the `.exe`, verifies SHA-256 with `certutil`, and restarts `LabWatchSessionAgent` inside the user's interactive session — never in Session 0.)*
+*(The script uploads `aulawatch-agent-win.exe.new`, stops `AulaWatchSessionAgent`, waits for the file handle to release, replaces the `.exe`, verifies SHA-256 with `certutil`, and restarts `AulaWatchSessionAgent` inside the user's interactive session — never in Session 0.)*
 
 ### Manual Update Fallback (over SSH)
 
 ```bash
-scp client-win/dist/labwatch-agent-win.exe <user>@<IP>:C:/ProgramData/LabWatch/labwatch-agent-win.exe.new
+scp client-win/dist/aulawatch-agent-win.exe <user>@<IP>:C:/ProgramData/AulaWatch/aulawatch-agent-win.exe.new
 ```
 
 ```cmd
-schtasks /end /tn LabWatchSessionAgent
-taskkill /F /IM labwatch-agent-win.exe
+schtasks /end /tn AulaWatchSessionAgent
+taskkill /F /IM aulawatch-agent-win.exe
 timeout /t 2 >nul
-move /Y C:\ProgramData\LabWatch\labwatch-agent-win.exe.new C:\ProgramData\LabWatch\labwatch-agent-win.exe
-certutil -hashfile C:\ProgramData\LabWatch\labwatch-agent-win.exe SHA256
-schtasks /run /tn LabWatchSessionAgent
+move /Y C:\ProgramData\AulaWatch\aulawatch-agent-win.exe.new C:\ProgramData\AulaWatch\aulawatch-agent-win.exe
+certutil -hashfile C:\ProgramData\AulaWatch\aulawatch-agent-win.exe SHA256
+schtasks /run /tn AulaWatchSessionAgent
 ```
 
 > **Production tip for large Windows fleets:** Don't leave OpenSSH Server open on 30+ student PCs. Prefer deploying `install.ps1` via a Windows AD GPO / shared folder (`\\dc01\software`).

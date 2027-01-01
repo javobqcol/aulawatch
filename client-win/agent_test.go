@@ -69,7 +69,7 @@ func TestAPIClientPolicyAndHeartbeat(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		seenTok = r.Header.Get("X-Labwatch-Token")
+		seenTok = r.Header.Get("X-Aulawatch-Token")
 		mu.Unlock()
 		switch r.URL.Path {
 		case "/api/v1/agent/policy":

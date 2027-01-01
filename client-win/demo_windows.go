@@ -80,7 +80,7 @@ func SyncDemoViewer(cfg Config, d *DemoDirective) {
 		return
 	}
 
-	profileDir := filepath.Join(os.TempDir(), "labwatch-demo-profile")
+	profileDir := filepath.Join(os.TempDir(), "aulawatch-demo-profile")
 	_ = os.MkdirAll(profileDir, 0o700)
 	args := []string{
 		"--kiosk", viewerURL,

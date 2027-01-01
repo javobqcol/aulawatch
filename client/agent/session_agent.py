@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Graphical user-session agent for labwatch (screen capture, Focus Turbo-FPS, speaker mute, Attention overlay).
+"""Graphical user-session agent for aulawatch (screen capture, Focus Turbo-FPS, speaker mute, Attention overlay).
 
-Hard Rule: labwatch-agent.service MUST NEVER have PartOf=graphical-session.target
-(only labwatch-agent.timer has it) so Plasma 6 logout remains clean and instant.
+Hard Rule: aulawatch-agent.service MUST NEVER have PartOf=graphical-session.target
+(only aulawatch-agent.timer has it) so Plasma 6 logout remains clean and instant.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def _read_state(config: ClientConfig) -> dict[str, Any]:
 
 
 def _write_staged_screen(jpeg_bytes: bytes) -> bool:
-    """Stage captured JPEG inside XDG_RUNTIME_DIR for root labwatch-heartbeat to upload.
+    """Stage captured JPEG inside XDG_RUNTIME_DIR for root aulawatch-heartbeat to upload.
 
     Skips rewriting when the frame SHA-256 is unchanged so idle student screens avoid
     redundant uploads over Wi-Fi. Returns True if staged, False if unchanged.
@@ -45,14 +45,14 @@ def _write_staged_screen(jpeg_bytes: bytes) -> bool:
     if not rt.is_dir():
         return False
     digest = hashlib.sha256(jpeg_bytes).hexdigest()
-    sha_file = rt / "labwatch-screen.sha256"
-    target = rt / "labwatch-screen.jpg"
+    sha_file = rt / "aulawatch-screen.sha256"
+    target = rt / "aulawatch-screen.jpg"
     try:
         if target.is_file() and sha_file.is_file() and sha_file.read_text(encoding="utf-8").strip() == digest:
             return False
     except OSError:
         pass
-    tmp = rt / f".labwatch-screen.{os.getpid()}.tmp"
+    tmp = rt / f".aulawatch-screen.{os.getpid()}.tmp"
     tmp.write_bytes(jpeg_bytes)
     os.chmod(tmp, 0o644)
     os.replace(tmp, target)
@@ -77,13 +77,13 @@ def _apply_audio_mute(muted: bool) -> None:
         )
 
 
-ATTENTION_UNIT = "labwatch-attention.service"
+ATTENTION_UNIT = "aulawatch-attention.service"
 
 
 def _sync_attention_overlay(config: ClientConfig, active: bool) -> None:
     """Launch/stop the fullscreen Attention overlay in its own systemd --user transient unit.
 
-    Running directly via Popen inside Type=oneshot labwatch-agent.service causes systemd's
+    Running directly via Popen inside Type=oneshot aulawatch-agent.service causes systemd's
     default KillMode=control-group to SIGTERM the overlay every 4s when the tick finishes.
     """
     systemd_run = shutil.which("systemd-run")
@@ -114,7 +114,7 @@ def _sync_attention_overlay(config: ClientConfig, active: bool) -> None:
                 "--collect",
                 "--quiet",
                 "--property=PartOf=graphical-session.target",
-                f"--setenv=PYTHONPATH={os.environ.get('PYTHONPATH') or '/usr/local/lib/labwatch'}",
+                f"--setenv=PYTHONPATH={os.environ.get('PYTHONPATH') or '/usr/local/lib/aulawatch'}",
             ]
             for env_k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"):
                 if os.environ.get(env_k):
@@ -132,7 +132,7 @@ def _sync_attention_overlay(config: ClientConfig, active: bool) -> None:
         return
 
     # Fallback when systemd --user is absent
-    pid_file = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "labwatch-attention.pid"
+    pid_file = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "aulawatch-attention.pid"
     running_pid = 0
     if pid_file.is_file():
         try:
@@ -158,8 +158,8 @@ def _sync_attention_overlay(config: ClientConfig, active: bool) -> None:
 
 def handle_broadcast_directive(rt_dir: Path) -> bool:
     """Execute a one-time room broadcast (notify-send message or xdg-open http(s) URL)."""
-    src = rt_dir / "labwatch-broadcast.json"
-    last_file = rt_dir / "labwatch-broadcast.last"
+    src = rt_dir / "aulawatch-broadcast.json"
+    last_file = rt_dir / "aulawatch-broadcast.last"
     if not src.is_file() or src.is_symlink():
         return False
     try:
@@ -183,7 +183,7 @@ def handle_broadcast_directive(rt_dir: Path) -> bool:
         notify = shutil.which("notify-send")
         if notify:
             subprocess.run(
-                [notify, "--app-name=LabWatch", "--urgency=normal", tr("broadcast_msg_title"), val],
+                [notify, "--app-name=AulaWatch", "--urgency=normal", tr("broadcast_msg_title"), val],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, check=False,
             )
             return True
@@ -200,7 +200,7 @@ def handle_logout_directive(rt_dir: Path) -> str:
 
     Returns 'warned', 'executed', or '' if nothing ran.
     """
-    src = rt_dir / "labwatch-logout.json"
+    src = rt_dir / "aulawatch-logout.json"
     if not src.is_file() or src.is_symlink():
         return ""
     try:
@@ -212,8 +212,8 @@ def handle_logout_directive(rt_dir: Path) -> str:
         return ""
     if not lid:
         return ""
-    warned_file = rt_dir / "labwatch-logout.warned"
-    done_file = rt_dir / "labwatch-logout.done"
+    warned_file = rt_dir / "aulawatch-logout.warned"
+    done_file = rt_dir / "aulawatch-logout.done"
     prev_done = done_file.read_text(encoding="utf-8", errors="ignore").strip() if done_file.is_file() else ""
     if prev_done == lid:
         return ""
@@ -298,7 +298,7 @@ def handle_logout_directive(rt_dir: Path) -> str:
         notify = shutil.which("notify-send")
         if notify:
             subprocess.run(
-                [notify, "--app-name=LabWatch", "--urgency=critical", tr("logout_warn_title"), tr("logout_warn_body", sec=rem)],
+                [notify, "--app-name=AulaWatch", "--urgency=critical", tr("logout_warn_title"), tr("logout_warn_body", sec=rem)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, check=False,
             )
             return "warned"
@@ -335,8 +335,8 @@ def run_session_tick(config: ClientConfig) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="labwatch user session agent")
-    parser.add_argument("--config", default=None, help="Path to /etc/labwatch/agent.conf")
+    parser = argparse.ArgumentParser(description="aulawatch user session agent")
+    parser.add_argument("--config", default=None, help="Path to /etc/aulawatch/agent.conf")
     args = parser.parse_args()
     return run_session_tick(ClientConfig.from_file(args.config))
 

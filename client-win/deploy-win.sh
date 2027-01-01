@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Update labwatch-agent-win.exe on a Windows 10/11 workstation with OpenSSH Server enabled.
+# Update aulawatch-agent-win.exe on a Windows 10/11 workstation with OpenSSH Server enabled.
 # Stops the scheduled task cleanly, replaces the binary, verifies SHA-256, and restarts it
 # inside the interactive user session (never runs the agent directly in Session 0).
 
@@ -9,22 +9,22 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WIN_HOST=""
 WIN_USER=""
-WIN_BIN="${SCRIPT_DIR}/dist/labwatch-agent-win.exe"
-WIN_TASK="LabWatchSessionAgent"
-WIN_DIR="C:/ProgramData/LabWatch"
+WIN_BIN="${SCRIPT_DIR}/dist/aulawatch-agent-win.exe"
+WIN_TASK="AulaWatchSessionAgent"
+WIN_DIR="C:/ProgramData/AulaWatch"
 
 usage() {
     cat << 'EOF_USAGE'
 Usage: ./client-win/deploy-win.sh --host <IP> --user <WINDOWS_USER> [options]
 
-Deploy or update labwatch-agent-win.exe on a Windows 10/11 host with OpenSSH Server.
+Deploy or update aulawatch-agent-win.exe on a Windows 10/11 host with OpenSSH Server.
 
 Options:
   --host <IP>         Windows workstation IP or hostname (required)
   --user <user>       Windows SSH user (required)
-  --bin <path>        Path to compiled exe (default: client-win/dist/labwatch-agent-win.exe)
-  --task <name>       Scheduled task name (default: LabWatchSessionAgent)
-  --remote-dir <dir>  Windows install directory (default: C:/ProgramData/LabWatch)
+  --bin <path>        Path to compiled exe (default: client-win/dist/aulawatch-agent-win.exe)
+  --task <name>       Scheduled task name (default: AulaWatchSessionAgent)
+  --remote-dir <dir>  Windows install directory (default: C:/ProgramData/AulaWatch)
   -h, --help          Show this help and exit
 
 One-time setup on Windows 10/11 (PowerShell as Administrator):
@@ -54,7 +54,7 @@ command -v scp >/dev/null 2>&1 && command -v ssh >/dev/null 2>&1 || {
 
 LOCAL_SHA="$(sha256sum "$WIN_BIN" | awk '{print tolower($1)}')"
 WIN_DIR_BACK="${WIN_DIR//\//\\}"
-EXE_NAME="labwatch-agent-win.exe"
+EXE_NAME="aulawatch-agent-win.exe"
 REMOTE_NEW="${WIN_DIR}/${EXE_NAME}.new"
 REMOTE_EXE_BACK="${WIN_DIR_BACK}\\${EXE_NAME}"
 REMOTE_NEW_BACK="${WIN_DIR_BACK}\\${EXE_NAME}.new"

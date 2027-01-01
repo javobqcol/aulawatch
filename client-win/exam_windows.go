@@ -55,6 +55,7 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 			regDeleteKey(k + `\URLAllowlist`)
 		}
 		regAdd(usbKey, "Start", "REG_DWORD", "3")
+		setUSBDisksOffline(false)
 		return
 	}
 
@@ -91,6 +92,19 @@ func ApplyExamPolicies(examActive bool, allowlist []string) {
 
 	// Block USB mass storage (requires admin/SYSTEM privilege; ignored silently if limited)
 	regAdd(usbKey, "Start", "REG_DWORD", "4")
+	setUSBDisksOffline(true)
+}
+
+func setUSBDisksOffline(offline bool) {
+	val := "$false"
+	if offline {
+		val = "$true"
+	}
+	script := fmt.Sprintf(
+		"Get-Disk -ErrorAction SilentlyContinue | Where-Object { $_.BusType -eq 'USB' -and -not $_.IsBoot -and -not $_.IsSystem } | Set-Disk -IsOffline %s -ErrorAction SilentlyContinue",
+		val,
+	)
+	_ = runHidden("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
 }
 
 // CloseBrowsersForExam closes open browsers once when transitioning into exam mode.
@@ -108,11 +122,11 @@ func CloseBrowsersForExam(title, body string) {
 // enables Windows Terminal Services, and opens TCP 3389 with a language-independent firewall rule.
 func SyncRemoteRDP(active bool, username, password string) {
 	if username == "" {
-		username = "labwatch"
+		username = "aulawatch"
 	}
 	if !active {
 		_ = runHidden("net", "user", username, "/delete")
-		_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
+		_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=AulaWatch RDP")
 		return
 	}
 	// Enable RDP on :3389 and ensure TermService is running (requires admin/SYSTEM)
@@ -121,8 +135,8 @@ func SyncRemoteRDP(active bool, username, password string) {
 	_ = runHidden("sc", "config", "TermService", "start=", "auto")
 	_ = runHidden("sc", "start", "TermService")
 	// Language-independent firewall rule (works on EN/ES/any Windows locale)
-	_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=LabWatch RDP")
-	_ = runHidden("netsh", "advfirewall", "firewall", "add", "rule", "name=LabWatch RDP", "dir=in", "action=allow", "protocol=TCP", "localport=3389")
+	_ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=AulaWatch RDP")
+	_ = runHidden("netsh", "advfirewall", "firewall", "add", "rule", "name=AulaWatch RDP", "dir=in", "action=allow", "protocol=TCP", "localport=3389")
 	if password != "" {
 		_ = runHidden("net", "user", username, password, "/add", "/yes")
 		_ = runHidden("net", "user", username, password)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Quick live smoke test for labwatch server (:8443) and optional Windows OpenSSH workstation.
+# Quick live smoke test for aulawatch server (:8443) and optional Windows OpenSSH workstation.
 #
 # Usage:
 #   ./tools/smoke-test.sh --server 10.10.0.10 [--win 10.10.0.115]
@@ -35,7 +35,7 @@ check_tcp() {
     fi
 }
 
-echo "=== labwatch Smoke Test ==="
+echo "=== aulawatch Smoke Test ==="
 check_tcp "Teacher Portal / API" "$SRV" 8443
 
 HTTP_CODE="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 4 "https://${SRV}:8443/" || echo 000)"

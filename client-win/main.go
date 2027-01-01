@@ -13,7 +13,7 @@ import (
 )
 
 func logErr(msg string) {
-	p := filepath.Join(os.TempDir(), "labwatch-agent.log")
+	p := filepath.Join(os.TempDir(), "aulawatch-agent.log")
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return
@@ -49,9 +49,9 @@ func msgTitle(lang, key string) string {
 		return "Session Closing Soon"
 	case "attention":
 		if es {
-			return "LABWATCH · ATENCIÓN"
+			return "AULAWATCH · ATENCIÓN"
 		}
-		return "LABWATCH · ATTENTION"
+		return "AULAWATCH · ATTENTION"
 	case "exam_title":
 		if es {
 			return "Modo Examen"
@@ -63,7 +63,7 @@ func msgTitle(lang, key string) string {
 		}
 		return "Closing open browsers to apply exam restrictions."
 	}
-	return "LabWatch"
+	return "AulaWatch"
 }
 
 func logoutWarnBody(lang string, sec int) string {
@@ -79,12 +79,12 @@ func runTick(api *APIClient, cfg Config, st *AgentState, runMode string) {
 	doMachine := runMode == "all" || isSystem
 	doUser := runMode == "all" || isSession
 
-	// Periodic self-update check (only in 'all' or 'system' mode, since SYSTEM owns ProgramData\LabWatch)
+	// Periodic self-update check (only in 'all' or 'system' mode, since SYSTEM owns ProgramData\AulaWatch)
 	if doMachine && time.Since(st.lastUpdateCheck) >= 10*time.Minute {
 		st.lastUpdateCheck = time.Now()
-		taskName := "LabWatchSessionAgent"
+		taskName := "AulaWatchSessionAgent"
 		if isSystem {
-			taskName = "LabWatchSystemAgent"
+			taskName = "AulaWatchSystemAgent"
 		}
 		if CheckAndApplySelfUpdate(api, taskName) {
 			os.Exit(0)
@@ -254,24 +254,24 @@ func main() {
 
 	modeNorm := strings.ToLower(strings.TrimSpace(*runMode))
 	if modeNorm != "all" && modeNorm != "system" && modeNorm != "session" {
-		fmt.Fprintf(os.Stderr, "labwatch-agent-win: invalid --mode %q (expected all|system|session)\n", *runMode)
+		fmt.Fprintf(os.Stderr, "aulawatch-agent-win: invalid --mode %q (expected all|system|session)\n", *runMode)
 		os.Exit(1)
 	}
 
 	if *showVer {
-		fmt.Println("labwatch-agent-win", AgentVersion)
+		fmt.Println("aulawatch-agent-win", AgentVersion)
 		return
 	}
 
 	cfg, err := LoadConfig(*cfgPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "labwatch-agent-win: failed to load %s: %v\n", *cfgPath, err)
+		fmt.Fprintf(os.Stderr, "aulawatch-agent-win: failed to load %s: %v\n", *cfgPath, err)
 		os.Exit(1)
 	}
 
 	api, err := NewAPIClient(cfg)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "labwatch-agent-win: invalid API config: %v\n", err)
+		fmt.Fprintf(os.Stderr, "aulawatch-agent-win: invalid API config: %v\n", err)
 		os.Exit(1)
 	}
 

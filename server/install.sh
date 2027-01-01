@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# labwatch — Extension #1 Server Installer (Unified HTTPS :8443 Teacher Portal + Agent API)
+# aulawatch — Extension #1 Server Installer (Unified HTTPS :8443 Teacher Portal + Agent API)
 # Integrates strictly via linux-ad-gpo Extension Contract v1.
 
 set -euo pipefail
@@ -8,16 +8,16 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CORE_CONF="/etc/linux-ad-gpo/server.conf"
-LABWATCH_PORT="${LABWATCH_PORT:-8443}"
-LABWATCH_BIND="${LABWATCH_BIND:-0.0.0.0}"
+AULAWATCH_PORT="${AULAWATCH_PORT:-8443}"
+AULAWATCH_BIND="${AULAWATCH_BIND:-0.0.0.0}"
 CORE_API_URL=""
 CORE_TOKEN=""
 DOMAIN=""
 DC_FQDN=""
 SERVER_IP=""
 ORG_NAME=""
-ADMIN_GROUPS="${ADMIN_GROUPS:-domain admins,labwatch-admins}"
-TEACHER_GROUPS="${TEACHER_GROUPS:-teachers,docentes,labwatch-teachers}"
+ADMIN_GROUPS="${ADMIN_GROUPS:-domain admins,aulawatch-admins}"
+TEACHER_GROUPS="${TEACHER_GROUPS:-teachers,docentes,aulawatch-teachers}"
 SKIP_PRESET="${SKIP_PRESET:-0}"
 APPLY_PRESET="${APPLY_PRESET:-0}"
 
@@ -25,7 +25,7 @@ usage() {
     cat << 'EOF_USAGE'
 Usage: sudo ./server/install.sh [options]
 
-Install labwatch-server (Extension #1 for linux-ad-gpo): unified HTTPS :8443
+Install aulawatch-server (Extension #1 for linux-ad-gpo): unified HTTPS :8443
 Teacher Portal, WebSocket noVNC remote control proxy, and workstation agent API.
 Integrates strictly through linux-ad-gpo Extension Contract v1.
 
@@ -45,13 +45,13 @@ Examples:
   sudo ./server/install.sh --port 8443 --skip-preset
   sudo ./server/install.sh --teacher-groups "teachers,faculty" --apply-preset
 
-See also: man labwatch(8), man linux-ad-gpo(8)
+See also: man aulawatch(8), man linux-ad-gpo(8)
 EOF_USAGE
 }
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --port)           LABWATCH_PORT="$2"; shift 2 ;;
+        --port)           AULAWATCH_PORT="$2"; shift 2 ;;
         --core-url)       CORE_API_URL="$2"; shift 2 ;;
         --core-token)     CORE_TOKEN="$2"; shift 2 ;;
         --admin-groups)   ADMIN_GROUPS="$2"; shift 2 ;;
@@ -85,53 +85,53 @@ if [ -z "$CORE_API_URL" ]; then
     CORE_API_URL="${_scheme}://127.0.0.1:${GPO_API_PORT}"
 fi
 
-echo "==> Installing labwatch-server v2.1 (domain: ${DOMAIN}, HTTPS :${LABWATCH_PORT})"
+echo "==> Installing aulawatch-server v2.1 (domain: ${DOMAIN}, HTTPS :${AULAWATCH_PORT})"
 
 # 2. Packages (ldap-utils for LDAPS/StartTLS AD authentication, openssl for TLS cert, novnc for interactive remote control)
 DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 || true
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 ldap-utils openssl curl novnc >/dev/null
 
 # 3. Dedicated unprivileged service user & directories
-if ! id -u labwatch >/dev/null 2>&1; then
-    useradd --system --no-create-home --shell /usr/sbin/nologin labwatch
+if ! id -u aulawatch >/dev/null 2>&1; then
+    useradd --system --no-create-home --shell /usr/sbin/nologin aulawatch
 fi
 
-install -d -m 0755 /opt/labwatch/server /etc/labwatch/pki /var/lib/labwatch /var/log/labwatch /run/labwatch/screens
-install -d -m 0770 -o root -g labwatch /etc/labwatch
-chown root:labwatch /etc/labwatch /etc/labwatch/pki
-chmod 0770 /etc/labwatch
-chmod 0750 /etc/labwatch/pki
-chown -R labwatch:labwatch /var/lib/labwatch /var/log/labwatch /run/labwatch
+install -d -m 0755 /opt/aulawatch/server /etc/aulawatch/pki /var/lib/aulawatch /var/log/aulawatch /run/aulawatch/screens
+install -d -m 0770 -o root -g aulawatch /etc/aulawatch
+chown root:aulawatch /etc/aulawatch /etc/aulawatch/pki
+chmod 0770 /etc/aulawatch
+chmod 0750 /etc/aulawatch/pki
+chown -R aulawatch:aulawatch /var/lib/aulawatch /var/log/aulawatch /run/aulawatch
 
 # 4. Install Python application, helper scripts & bilingual Teacher Portal assets
-rm -rf /opt/labwatch/server/app /opt/labwatch/server/portal /opt/labwatch/server/scripts
-cp -a "${SCRIPT_DIR}/app" /opt/labwatch/server/app
-cp -a "${SCRIPT_DIR}/portal" /opt/labwatch/server/portal
+rm -rf /opt/aulawatch/server/app /opt/aulawatch/server/portal /opt/aulawatch/server/scripts
+cp -a "${SCRIPT_DIR}/app" /opt/aulawatch/server/app
+cp -a "${SCRIPT_DIR}/portal" /opt/aulawatch/server/portal
 if [ -d "${SCRIPT_DIR}/scripts" ]; then
-    cp -a "${SCRIPT_DIR}/scripts" /opt/labwatch/server/scripts
-    chmod 0755 /opt/labwatch/server/scripts/*.sh 2>/dev/null || true
+    cp -a "${SCRIPT_DIR}/scripts" /opt/aulawatch/server/scripts
+    chmod 0755 /opt/aulawatch/server/scripts/*.sh 2>/dev/null || true
 fi
 if [ -f "${SCRIPT_DIR}/uninstall.sh" ]; then
-    install -m 0755 "${SCRIPT_DIR}/uninstall.sh" /opt/labwatch/server/uninstall.sh
+    install -m 0755 "${SCRIPT_DIR}/uninstall.sh" /opt/aulawatch/server/uninstall.sh
 fi
-chmod -R a+rX /opt/labwatch/server
+chmod -R a+rX /opt/aulawatch/server
 
-# 4b. Stage client bundle under /opt/labwatch/client/ for Contract v1 client_deploy hook
+# 4b. Stage client bundle under /opt/aulawatch/client/ for Contract v1 client_deploy hook
 REPO_CLIENT_DIR="${SCRIPT_DIR}/../client"
 if [ -f "${REPO_CLIENT_DIR}/deploy.sh" ]; then
-    install -d -m 0755 /opt/labwatch/client/lib /opt/labwatch/client/agent
-    install -m 0755 -o root -g root "${REPO_CLIENT_DIR}/deploy.sh" /opt/labwatch/client/deploy.sh
-    [ -f "${REPO_CLIENT_DIR}/uninstall.sh" ] && install -m 0755 -o root -g root "${REPO_CLIENT_DIR}/uninstall.sh" /opt/labwatch/client/uninstall.sh
-    cp -a "${REPO_CLIENT_DIR}/lib/." /opt/labwatch/client/lib/
-    cp -a "${REPO_CLIENT_DIR}/agent/." /opt/labwatch/client/agent/
-    chown -R root:root /opt/labwatch/client
-    chmod -R a+rX /opt/labwatch/client
+    install -d -m 0755 /opt/aulawatch/client/lib /opt/aulawatch/client/agent
+    install -m 0755 -o root -g root "${REPO_CLIENT_DIR}/deploy.sh" /opt/aulawatch/client/deploy.sh
+    [ -f "${REPO_CLIENT_DIR}/uninstall.sh" ] && install -m 0755 -o root -g root "${REPO_CLIENT_DIR}/uninstall.sh" /opt/aulawatch/client/uninstall.sh
+    cp -a "${REPO_CLIENT_DIR}/lib/." /opt/aulawatch/client/lib/
+    cp -a "${REPO_CLIENT_DIR}/agent/." /opt/aulawatch/client/agent/
+    chown -R root:root /opt/aulawatch/client
+    chmod -R a+rX /opt/aulawatch/client
 fi
 
-# 4c. Install man page labwatch(8)
-if [ -f "${SCRIPT_DIR}/../docs/man/labwatch.8" ]; then
+# 4c. Install man page aulawatch(8)
+if [ -f "${SCRIPT_DIR}/../docs/man/aulawatch.8" ]; then
     install -d -m 0755 /usr/local/share/man/man8
-    install -m 0644 -o root -g root "${SCRIPT_DIR}/../docs/man/labwatch.8" /usr/local/share/man/man8/labwatch.8
+    install -m 0644 -o root -g root "${SCRIPT_DIR}/../docs/man/aulawatch.8" /usr/local/share/man/man8/aulawatch.8
     if command -v mandb >/dev/null 2>&1; then
         mandb -q /usr/local/share/man >/dev/null 2>&1 || true
     fi
@@ -139,31 +139,31 @@ fi
 
 # 5. Scoped Core API token (extension:read), agent token, and HMAC session secret
 if [ -n "$CORE_TOKEN" ]; then
-    (umask 077; printf '%s\n' "$CORE_TOKEN" > /etc/labwatch/core-read.token)
-elif [ ! -s /etc/labwatch/core-read.token ] && command -v linux-ad-gpo-token >/dev/null 2>&1; then
+    (umask 077; printf '%s\n' "$CORE_TOKEN" > /etc/aulawatch/core-read.token)
+elif [ ! -s /etc/aulawatch/core-read.token ] && command -v linux-ad-gpo-token >/dev/null 2>&1; then
     echo "==> Provisioning scoped 'extension:read' token from linux-ad-gpo..."
-    if ! linux-ad-gpo-token create labwatch-server extension:read --out /etc/labwatch/core-read.token >/dev/null 2>&1; then
-        echo "WARN: Could not auto-create core token; create manually with: linux-ad-gpo-token create labwatch-server extension:read --out /etc/labwatch/core-read.token" >&2
+    if ! linux-ad-gpo-token create aulawatch-server extension:read --out /etc/aulawatch/core-read.token >/dev/null 2>&1; then
+        echo "WARN: Could not auto-create core token; create manually with: linux-ad-gpo-token create aulawatch-server extension:read --out /etc/aulawatch/core-read.token" >&2
     fi
 fi
 
-if [ ! -s /etc/labwatch/agent.token ]; then
-    (umask 077; openssl rand -hex 24 > /etc/labwatch/agent.token)
+if [ ! -s /etc/aulawatch/agent.token ]; then
+    (umask 077; openssl rand -hex 24 > /etc/aulawatch/agent.token)
 fi
-if [ ! -s /etc/labwatch/session.secret ]; then
-    (umask 077; openssl rand -hex 32 > /etc/labwatch/session.secret)
+if [ ! -s /etc/aulawatch/session.secret ]; then
+    (umask 077; openssl rand -hex 32 > /etc/aulawatch/session.secret)
 fi
-chown root:labwatch /etc/labwatch/core-read.token /etc/labwatch/agent.token /etc/labwatch/session.secret 2>/dev/null || true
-chmod 0640 /etc/labwatch/core-read.token /etc/labwatch/agent.token /etc/labwatch/session.secret 2>/dev/null || true
+chown root:aulawatch /etc/aulawatch/core-read.token /etc/aulawatch/agent.token /etc/aulawatch/session.secret 2>/dev/null || true
+chmod 0640 /etc/aulawatch/core-read.token /etc/aulawatch/agent.token /etc/aulawatch/session.secret 2>/dev/null || true
 
 # 6. HTTPS :8443 Certificate (signed by linux-ad-gpo Domain CA when available)
-CERT_CRT="/etc/labwatch/pki/server.crt"
-CERT_KEY="/etc/labwatch/pki/server.key"
+CERT_CRT="/etc/aulawatch/pki/server.crt"
+CERT_KEY="/etc/aulawatch/pki/server.key"
 CA_PEM="/etc/linux-ad-gpo/pki/ca.pem"
 CA_KEY="/etc/linux-ad-gpo/pki/ca.key"
 
 if [ ! -s "$CERT_CRT" ] || [ ! -s "$CERT_KEY" ]; then
-    _host_short=$(hostname -s 2>/dev/null || echo "labwatch")
+    _host_short=$(hostname -s 2>/dev/null || echo "aulawatch")
     _san="DNS:${DC_FQDN},DNS:${_host_short}.${DOMAIN},DNS:${_host_short},DNS:localhost,IP:127.0.0.1"
     [ -n "$SERVER_IP" ] && _san+=",IP:${SERVER_IP}"
 
@@ -179,24 +179,24 @@ EOF_EXT
 
     openssl genrsa -out "$CERT_KEY" 2048 >/dev/null 2>&1
     if [ -r "$CA_PEM" ] && [ -r "$CA_KEY" ]; then
-        echo "==> Signing HTTPS :${LABWATCH_PORT} certificate with Domain CA (${CA_PEM})..."
+        echo "==> Signing HTTPS :${AULAWATCH_PORT} certificate with Domain CA (${CA_PEM})..."
         openssl req -new -key "$CERT_KEY" -subj "/CN=${DC_FQDN}/O=${ORG_NAME}" -out /tmp/lw_srv.csr >/dev/null 2>&1
         openssl x509 -req -in /tmp/lw_srv.csr -CA "$CA_PEM" -CAkey "$CA_KEY" -CAcreateserial \
             -out "$CERT_CRT" -days 1825 -sha256 -extfile "$_ext_cfg" -extensions v3_req >/dev/null 2>&1
         rm -f /tmp/lw_srv.csr
     else
-        echo "==> Generating self-signed HTTPS :${LABWATCH_PORT} certificate..."
+        echo "==> Generating self-signed HTTPS :${AULAWATCH_PORT} certificate..."
         openssl req -x509 -new -key "$CERT_KEY" -out "$CERT_CRT" -days 1825 -sha256 \
             -subj "/CN=${DC_FQDN}/O=${ORG_NAME}" -addext "subjectAltName=${_san}" >/dev/null 2>&1
     fi
-    chown root:labwatch "$CERT_KEY" "$CERT_CRT"
+    chown root:aulawatch "$CERT_KEY" "$CERT_CRT"
     chmod 0640 "$CERT_KEY"
     chmod 0644 "$CERT_CRT"
 fi
 
-# 7. Default rooms.json (if missing) & /etc/labwatch/server.conf
-if [ ! -f /etc/labwatch/rooms.json ]; then
-    cat > /etc/labwatch/rooms.json << 'EOF_ROOMS'
+# 7. Default rooms.json (if missing) & /etc/aulawatch/server.conf
+if [ ! -f /etc/aulawatch/rooms.json ]; then
+    cat > /etc/aulawatch/rooms.json << 'EOF_ROOMS'
 [
   {
     "id": "default",
@@ -208,22 +208,22 @@ if [ ! -f /etc/labwatch/rooms.json ]; then
   }
 ]
 EOF_ROOMS
-    chown root:labwatch /etc/labwatch/rooms.json
-    chmod 0660 /etc/labwatch/rooms.json
+    chown root:aulawatch /etc/aulawatch/rooms.json
+    chmod 0660 /etc/aulawatch/rooms.json
 fi
 
-# Copy Domain CA & Samba AD DC TLS CA so unprivileged labwatch verifies both Core API and LDAPS strictly
-DOMAIN_CA_COPY="/etc/labwatch/pki/domain-ca.pem"
+# Copy Domain CA & Samba AD DC TLS CA so unprivileged aulawatch verifies both Core API and LDAPS strictly
+DOMAIN_CA_COPY="/etc/aulawatch/pki/domain-ca.pem"
 if [ -r "$CA_PEM" ]; then
-    install -m 0644 -o root -g labwatch "$CA_PEM" "$DOMAIN_CA_COPY"
+    install -m 0644 -o root -g aulawatch "$CA_PEM" "$DOMAIN_CA_COPY"
 fi
-LDAP_CA_CERT="/etc/labwatch/pki/samba-ca.pem"
+LDAP_CA_CERT="/etc/aulawatch/pki/samba-ca.pem"
 if [ -r /var/lib/samba/private/tls/ca.pem ]; then
-    install -m 0644 -o root -g labwatch /var/lib/samba/private/tls/ca.pem "$LDAP_CA_CERT"
+    install -m 0644 -o root -g aulawatch /var/lib/samba/private/tls/ca.pem "$LDAP_CA_CERT"
 fi
 
-cat > /etc/labwatch/server.conf << EOF_CONF
-# labwatch Server Configuration (Extension #1 on linux-ad-gpo Contract v1)
+cat > /etc/aulawatch/server.conf << EOF_CONF
+# aulawatch Server Configuration (Extension #1 on linux-ad-gpo Contract v1)
 ORG_NAME="${ORG_NAME}"
 DOMAIN="${DOMAIN}"
 REALM="${DOMAIN^^}"
@@ -231,114 +231,114 @@ DC_FQDN="${DC_FQDN}"
 LDAP_URL="ldaps://${DC_FQDN}:636"
 LDAP_STARTTLS="0"
 LDAP_CA_CERT="${LDAP_CA_CERT}"
-LABWATCH_BIND="${LABWATCH_BIND}"
-LABWATCH_PORT="${LABWATCH_PORT}"
-LABWATCH_TLS="1"
+AULAWATCH_BIND="${AULAWATCH_BIND}"
+AULAWATCH_PORT="${AULAWATCH_PORT}"
+AULAWATCH_TLS="1"
 TLS_CERT="${CERT_CRT}"
 TLS_KEY="${CERT_KEY}"
 CA_CERT="${DOMAIN_CA_COPY}"
 CORE_API_URL="${CORE_API_URL}"
-CORE_TOKEN_FILE="/etc/labwatch/core-read.token"
-AGENT_TOKEN_FILE="/etc/labwatch/agent.token"
-SESSION_SECRET_FILE="/etc/labwatch/session.secret"
-ROOMS_FILE="/etc/labwatch/rooms.json"
-STATE_DIR="/var/lib/labwatch"
-SCREENS_DIR="/run/labwatch/screens"
-AUDIT_LOG="/var/log/labwatch/audit.jsonl"
-PORTAL_DIR="/opt/labwatch/server/portal"
+CORE_TOKEN_FILE="/etc/aulawatch/core-read.token"
+AGENT_TOKEN_FILE="/etc/aulawatch/agent.token"
+SESSION_SECRET_FILE="/etc/aulawatch/session.secret"
+ROOMS_FILE="/etc/aulawatch/rooms.json"
+STATE_DIR="/var/lib/aulawatch"
+SCREENS_DIR="/run/aulawatch/screens"
+AUDIT_LOG="/var/log/aulawatch/audit.jsonl"
+PORTAL_DIR="/opt/aulawatch/server/portal"
 ADMIN_GROUPS="${ADMIN_GROUPS}"
 TEACHER_GROUPS="${TEACHER_GROUPS}"
 EOF_CONF
-chown root:labwatch /etc/labwatch/server.conf
-chmod 0640 /etc/labwatch/server.conf
+chown root:aulawatch /etc/aulawatch/server.conf
+chmod 0640 /etc/aulawatch/server.conf
 
 # 8. Register Extension #1 manifest in linux-ad-gpo Contract v1 extensions.d/ (with school wizard_presets)
 if [ -d /etc/linux-ad-gpo/extensions.d ]; then
-    PYTHONPATH=/opt/labwatch/server python3 -m app.manifest \
-        --ui-url "https://${SERVER_IP:-$DC_FQDN}:${LABWATCH_PORT}" \
-        --health-url "https://127.0.0.1:${LABWATCH_PORT}/api/v1/health" \
-        --out /etc/linux-ad-gpo/extensions.d/labwatch.json
-    chmod 0644 /etc/linux-ad-gpo/extensions.d/labwatch.json
+    PYTHONPATH=/opt/aulawatch/server python3 -m app.manifest \
+        --ui-url "https://${SERVER_IP:-$DC_FQDN}:${AULAWATCH_PORT}" \
+        --health-url "https://127.0.0.1:${AULAWATCH_PORT}/api/v1/health" \
+        --out /etc/linux-ad-gpo/extensions.d/aulawatch.json
+    chmod 0644 /etc/linux-ad-gpo/extensions.d/aulawatch.json
 fi
 
 # 9. SSD-safe tmpfs mount for live JPEG thumbnails + hardened systemd service + logrotate
-cat > /etc/tmpfiles.d/labwatch.conf << 'EOF_TMPF'
-d /run/labwatch 0755 labwatch labwatch -
-d /run/labwatch/screens 0750 labwatch labwatch -
+cat > /etc/tmpfiles.d/aulawatch.conf << 'EOF_TMPF'
+d /run/aulawatch 0755 aulawatch aulawatch -
+d /run/aulawatch/screens 0750 aulawatch aulawatch -
 EOF_TMPF
-systemd-tmpfiles --create /etc/tmpfiles.d/labwatch.conf >/dev/null 2>&1 || true
+systemd-tmpfiles --create /etc/tmpfiles.d/aulawatch.conf >/dev/null 2>&1 || true
 
-cat > /etc/systemd/system/run-labwatch-screens.mount << 'EOF_MNT'
+cat > /etc/systemd/system/run-aulawatch-screens.mount << 'EOF_MNT'
 [Unit]
-Description=RAM tmpfs for LabWatch live screen thumbnails
+Description=RAM tmpfs for AulaWatch live screen thumbnails
 After=local-fs.target
 
 [Mount]
 What=tmpfs
-Where=/run/labwatch/screens
+Where=/run/aulawatch/screens
 Type=tmpfs
-Options=mode=0750,uid=labwatch,gid=labwatch,size=64M,noexec,nosuid,nodev
+Options=mode=0750,uid=aulawatch,gid=aulawatch,size=64M,noexec,nosuid,nodev
 
 [Install]
 WantedBy=multi-user.target
 EOF_MNT
 
-cat > /etc/systemd/system/labwatch-server.service << 'EOF_SVC'
+cat > /etc/systemd/system/aulawatch-server.service << 'EOF_SVC'
 [Unit]
-Description=LabWatch Unified HTTPS Teacher Portal & Agent API (:8443)
-After=network-online.target run-labwatch-screens.mount linux-ad-gpo-api.service
-Wants=network-online.target run-labwatch-screens.mount
+Description=AulaWatch Unified HTTPS Teacher Portal & Agent API (:8443)
+After=network-online.target run-aulawatch-screens.mount linux-ad-gpo-api.service
+Wants=network-online.target run-aulawatch-screens.mount
 
 [Service]
 Type=simple
-User=labwatch
-Group=labwatch
-WorkingDirectory=/opt/labwatch/server
-Environment=PYTHONPATH=/opt/labwatch/server
-ExecStart=/usr/bin/python3 -m app.server --config /etc/labwatch/server.conf
+User=aulawatch
+Group=aulawatch
+WorkingDirectory=/opt/aulawatch/server
+Environment=PYTHONPATH=/opt/aulawatch/server
+ExecStart=/usr/bin/python3 -m app.server --config /etc/aulawatch/server.conf
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/lib/labwatch /var/log/labwatch /run/labwatch/screens /etc/labwatch
+ReadWritePaths=/var/lib/aulawatch /var/log/aulawatch /run/aulawatch/screens /etc/aulawatch
 
 [Install]
 WantedBy=multi-user.target
 EOF_SVC
 
-cat > /etc/logrotate.d/labwatch << 'EOF_LR'
-/var/log/labwatch/audit.jsonl {
+cat > /etc/logrotate.d/aulawatch << 'EOF_LR'
+/var/log/aulawatch/audit.jsonl {
     weekly
     rotate 12
     compress
     missingok
     notifempty
-    create 0640 labwatch labwatch
+    create 0640 aulawatch aulawatch
 }
 EOF_LR
 
 systemctl daemon-reload
-systemctl enable --now run-labwatch-screens.mount >/dev/null 2>&1 || true
-systemctl enable --now labwatch-server.service
-systemctl restart labwatch-server.service
+systemctl enable --now run-aulawatch-screens.mount >/dev/null 2>&1 || true
+systemctl enable --now aulawatch-server.service
+systemctl restart aulawatch-server.service
 sleep 1
 
-if curl -fsS --cacert "$CA_PEM" "https://127.0.0.1:${LABWATCH_PORT}/api/v1/health" >/dev/null 2>&1 \
-   || curl -fsSk "https://127.0.0.1:${LABWATCH_PORT}/api/v1/health" >/dev/null 2>&1; then
-    echo "✔ labwatch-server active and healthy at https://${SERVER_IP:-$DC_FQDN}:${LABWATCH_PORT}"
-    echo "  Agent token: /etc/labwatch/agent.token"
-    echo "  Extension registered: /etc/linux-ad-gpo/extensions.d/labwatch.json"
+if curl -fsS --cacert "$CA_PEM" "https://127.0.0.1:${AULAWATCH_PORT}/api/v1/health" >/dev/null 2>&1 \
+   || curl -fsSk "https://127.0.0.1:${AULAWATCH_PORT}/api/v1/health" >/dev/null 2>&1; then
+    echo "✔ aulawatch-server active and healthy at https://${SERVER_IP:-$DC_FQDN}:${AULAWATCH_PORT}"
+    echo "  Agent token: /etc/aulawatch/agent.token"
+    echo "  Extension registered: /etc/linux-ad-gpo/extensions.d/aulawatch.json"
 
-    if [ "$SKIP_PRESET" = "0" ] && [ -x /opt/labwatch/server/scripts/apply-classroom-preset.sh ]; then
+    if [ "$SKIP_PRESET" = "0" ] && [ -x /opt/aulawatch/server/scripts/apply-classroom-preset.sh ]; then
         if [ "$APPLY_PRESET" = "1" ]; then
-            /opt/labwatch/server/scripts/apply-classroom-preset.sh --yes || true
+            /opt/aulawatch/server/scripts/apply-classroom-preset.sh --yes || true
         elif [ -t 0 ]; then
-            /opt/labwatch/server/scripts/apply-classroom-preset.sh || true
+            /opt/aulawatch/server/scripts/apply-classroom-preset.sh || true
         fi
     fi
 else
-    echo "✘ labwatch-server health check failed; inspect 'journalctl -u labwatch-server -n 40'." >&2
+    echo "✘ aulawatch-server health check failed; inspect 'journalctl -u aulawatch-server -n 40'." >&2
     exit 1
 fi

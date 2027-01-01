@@ -172,7 +172,7 @@ func dialMirrorWS(cfg Config, ticketID string) (net.Conn, *bufio.Reader, error) 
 	wsKey := base64.StdEncoding.EncodeToString(keyRaw[:])
 	path := fmt.Sprintf("/api/v1/agent/mirror/ws?host=%s&ticket=%s", url.QueryEscape(cfg.Hostname), url.QueryEscape(ticketID))
 	reqStr := fmt.Sprintf(
-		"GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nX-Labwatch-Token: %s\r\nX-Labwatch-Host: %s\r\n\r\n",
+		"GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nX-Aulawatch-Token: %s\r\nX-Aulawatch-Host: %s\r\n\r\n",
 		path, u.Host, wsKey, cfg.Token, cfg.Hostname,
 	)
 	if _, err := conn.Write([]byte(reqStr)); err != nil {

@@ -26,7 +26,7 @@ func DefaultConfigPath() string {
 	if pd == "" {
 		pd = `C:\ProgramData`
 	}
-	return filepath.Join(pd, "LabWatch", "agent.json")
+	return filepath.Join(pd, "AulaWatch", "agent.json")
 }
 
 func ShortHostname() string {

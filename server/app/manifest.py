@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Contract v1 extension manifest builder for labwatch (including gpo-wizard presets)."""
+"""Contract v1 extension manifest builder for aulawatch (including gpo-wizard presets)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from app import CONTRACT_VERSION, LABWATCH_VERSION
+from app import CONTRACT_VERSION, AULAWATCH_VERSION
 
-MANIFEST_VERSION = LABWATCH_VERSION
+MANIFEST_VERSION = AULAWATCH_VERSION
 
 # Classroom-specific GPO presets injected into linux-ad-gpo's optional gpo-wizard Cockpit addon.
 # All rule keys strictly conform to linux-ad-gpo Contract v1 / gpo-wizard ALLOWED_WIZARD_RULE_KEYS.
@@ -122,10 +122,10 @@ def build_extension_manifest(
     health_url: str = "",
     version: str = MANIFEST_VERSION,
 ) -> dict[str, Any]:
-    """Return the Contract v1 manifest dictionary for /etc/linux-ad-gpo/extensions.d/labwatch.json."""
+    """Return the Contract v1 manifest dictionary for /etc/linux-ad-gpo/extensions.d/aulawatch.json."""
     manifest: dict[str, Any] = {
-        "id": "labwatch",
-        "name": "LabWatch Classroom Control",
+        "id": "aulawatch",
+        "name": "AulaWatch Classroom Control",
         "version": version,
         "contract_version": CONTRACT_VERSION,
         "description": "Real-time multi-room classroom monitoring, exam/attention modes, WoL, and HTTPS Teacher Portal.",
@@ -134,10 +134,10 @@ def build_extension_manifest(
     if health_url.strip():
         manifest["health_url"] = health_url.strip()
     manifest["client_deploy"] = {
-        "script": "/opt/labwatch/client/deploy.sh",
+        "script": "/opt/aulawatch/client/deploy.sh",
         "label": {
-            "en": "Install / Update LabWatch Agent",
-            "es": "Instalar / Actualizar Agente LabWatch",
+            "en": "Install / Update AulaWatch Agent",
+            "es": "Instalar / Actualizar Agente AulaWatch",
         },
     }
     manifest["wizard_presets"] = json.loads(json.dumps(WIZARD_PRESETS))
@@ -145,7 +145,7 @@ def build_extension_manifest(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate labwatch Contract v1 extension manifest.")
+    parser = argparse.ArgumentParser(description="Generate aulawatch Contract v1 extension manifest.")
     parser.add_argument("--ui-url", required=True, help="External Teacher Portal HTTPS URL")
     parser.add_argument("--health-url", default="", help="Local health check URL")
     parser.add_argument("--out", default="-", help="Output path (default: stdout)")

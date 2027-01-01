@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import AGENT_VERSION
-from .api_client import LabwatchApiClient
+from .api_client import AulawatchApiClient
 from .config import ClientConfig
 from .demo_view import DEMO_DIRECTIVE_FILE
 from .hooks import apply_system_hooks
@@ -84,7 +84,7 @@ def detect_active_session() -> tuple[str, int, int]:
 
 
 def run_check_usb(config: ClientConfig) -> int:
-    """Polkit helper for 20-labwatch-usb.rules: exit 1 during exam/attention, else 0 (delegate)."""
+    """Polkit helper for 20-aulawatch-usb.rules: exit 1 during exam/attention, else 0 (delegate)."""
     st_file = config.state_file
     if not st_file.is_file():
         return 0
@@ -95,11 +95,11 @@ def run_check_usb(config: ClientConfig) -> int:
         return 0
 
 
-def _upload_staged_screen_if_fresh(client: LabwatchApiClient, host: str, uid: int, *, max_age_sec: float = 15.0) -> float:
-    """Upload staged JPEG from /run/user/<uid>/labwatch-screen.jpg if fresh. Returns mtime uploaded."""
+def _upload_staged_screen_if_fresh(client: AulawatchApiClient, host: str, uid: int, *, max_age_sec: float = 15.0) -> float:
+    """Upload staged JPEG from /run/user/<uid>/aulawatch-screen.jpg if fresh. Returns mtime uploaded."""
     if uid < 1000:
         return 0.0
-    staged = Path(f"/run/user/{uid}/labwatch-screen.jpg")
+    staged = Path(f"/run/user/{uid}/aulawatch-screen.jpg")
     if not staged.is_file() or staged.is_symlink():
         return 0.0
     try:
@@ -133,7 +133,7 @@ def _read_user_display_meta(uid: int) -> tuple[float, str]:
 def _read_user_remote_ticket(uid: int) -> str:
     if uid < 1000:
         return ""
-    p = Path(f"/run/user/{uid}/labwatch-vnc/ticket.id")
+    p = Path(f"/run/user/{uid}/aulawatch-vnc/ticket.id")
     if not p.is_file() or p.is_symlink():
         return ""
     try:
@@ -186,7 +186,7 @@ def _sync_user_remote_directive(uid: int, gid: int, remote: dict[str, Any] | Non
         bus = rt_dir / "bus"
         if bus.exists():
             subprocess.run(
-                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "labwatch-agent.service"],
+                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "aulawatch-agent.service"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
             )
 
@@ -224,7 +224,7 @@ def _sync_user_demo_directive(uid: int, gid: int, demo: dict[str, Any] | None) -
 
     if changed and (rt_dir / "bus").exists():
         subprocess.run(
-            ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "labwatch-agent.service"],
+            ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "aulawatch-agent.service"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
         )
 
@@ -236,7 +236,7 @@ def _sync_user_broadcast_directive(uid: int, gid: int, broadcast: dict[str, Any]
     rt_dir = Path(f"/run/user/{uid}")
     if not rt_dir.is_dir():
         return
-    dest = rt_dir / "labwatch-broadcast.json"
+    dest = rt_dir / "aulawatch-broadcast.json"
     if not (isinstance(broadcast, dict) and broadcast.get("id") and broadcast.get("kind") in ("message", "url")):
         dest.unlink(missing_ok=True)
         return
@@ -247,14 +247,14 @@ def _sync_user_broadcast_directive(uid: int, gid: int, broadcast: dict[str, Any]
     }, ensure_ascii=False) + "\n"
     old = dest.read_text(encoding="utf-8", errors="ignore") if dest.is_file() and not dest.is_symlink() else ""
     if old != payload:
-        tmp = rt_dir / f".labwatch-broadcast.{os.getpid()}.tmp"
+        tmp = rt_dir / f".aulawatch-broadcast.{os.getpid()}.tmp"
         tmp.write_text(payload, encoding="utf-8")
         os.chown(tmp, uid, gid)
         os.chmod(tmp, 0o600)
         os.replace(tmp, dest)
         if (rt_dir / "bus").exists():
             subprocess.run(
-                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "labwatch-agent.service"],
+                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "aulawatch-agent.service"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
             )
 
@@ -266,7 +266,7 @@ def _sync_user_logout_directive(uid: int, gid: int, logout: dict[str, Any] | Non
     rt_dir = Path(f"/run/user/{uid}")
     if not rt_dir.is_dir():
         return
-    dest = rt_dir / "labwatch-logout.json"
+    dest = rt_dir / "aulawatch-logout.json"
     if not (isinstance(logout, dict) and logout.get("id")):
         if dest.exists() or dest.is_symlink():
             dest.unlink(missing_ok=True)
@@ -279,14 +279,14 @@ def _sync_user_logout_directive(uid: int, gid: int, logout: dict[str, Any] | Non
     }, ensure_ascii=False) + "\n"
     old = dest.read_text(encoding="utf-8", errors="ignore") if dest.is_file() and not dest.is_symlink() else ""
     if old != payload:
-        tmp = rt_dir / f".labwatch-logout.{os.getpid()}.tmp"
+        tmp = rt_dir / f".aulawatch-logout.{os.getpid()}.tmp"
         tmp.write_text(payload, encoding="utf-8")
         os.chown(tmp, uid, gid)
         os.chmod(tmp, 0o600)
         os.replace(tmp, dest)
         if (rt_dir / "bus").exists():
             subprocess.run(
-                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "labwatch-agent.service"],
+                ["systemctl", "--user", "-M", f"{uid}@.host", "start", "--no-block", "aulawatch-agent.service"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False,
             )
 
@@ -294,7 +294,7 @@ def _sync_user_logout_directive(uid: int, gid: int, logout: dict[str, Any] | Non
 def run_heartbeat_tick(config: ClientConfig) -> int:
     host = config.hostname_short
     user, uid, gid = detect_active_session()
-    client = LabwatchApiClient(config)
+    client = AulawatchApiClient(config)
     policy = client.fetch_policy(host)
 
     mode = "normal"
@@ -336,7 +336,7 @@ def run_heartbeat_tick(config: ClientConfig) -> int:
     if focus and uid >= 1000:
         for _ in range(3):
             time.sleep(0.95)
-            staged = Path(f"/run/user/{uid}/labwatch-screen.jpg")
+            staged = Path(f"/run/user/{uid}/aulawatch-screen.jpg")
             try:
                 mt = staged.stat().st_mtime if staged.is_file() else 0.0
             except OSError:
@@ -347,8 +347,8 @@ def run_heartbeat_tick(config: ClientConfig) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="labwatch system heartbeat & Contract v1 hook daemon")
-    parser.add_argument("--config", default=None, help="Path to /etc/labwatch/agent.conf")
+    parser = argparse.ArgumentParser(description="aulawatch system heartbeat & Contract v1 hook daemon")
+    parser.add_argument("--config", default=None, help="Path to /etc/aulawatch/agent.conf")
     parser.add_argument("--check-usb", action="store_true", help="Exit 1 if exam/attention blocks USB")
     args = parser.parse_args()
 

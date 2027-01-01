@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""HMAC-SHA256 signed session cookies and CSRF tokens for labwatch Teacher Portal."""
+"""HMAC-SHA256 signed session cookies and CSRF tokens for aulawatch Teacher Portal."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-COOKIE_NAME = "labwatch_session"
+COOKIE_NAME = "aulawatch_session"
 
 
 def load_or_create_secret(path: str | Path) -> bytes:
