@@ -18,6 +18,14 @@
 
 ---
 
+## Future / Backlog
+
+- **AulaWatch Standalone Mode (optional no-AD mode):** Both Linux and Windows agents are already domain-agnostic (HTTPS `:8443` + `agent.token`). Add an optional standalone server mode with local teacher accounts + heartbeat-only host inventory (with stale-host TTL cleanup) so AulaWatch can also run in labs without Active Directory / `linux-ad-gpo`.
+- **Windows `mute_speakers`:** Implement CoreAudio/WASAPI speaker mute in `client-win/`.
+- **Linux Exam Mode USB unmount:** Optionally run `udisksctl unmount` when entering Exam Mode if a USB drive was already mounted beforehand.
+
+---
+
 ## Verification Commands
 
 ```bash

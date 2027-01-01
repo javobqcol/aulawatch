@@ -22,6 +22,9 @@ $CaDest = ""
 if ($CaCert -and (Test-Path $CaCert)) {
     $CaDest = Join-Path $InstallDir "ca.pem"
     Copy-Item -Force -Path $CaCert -Destination $CaDest
+    try {
+        Import-Certificate -FilePath $CaDest -CertStoreLocation Cert:\LocalMachine\Root -ErrorAction SilentlyContinue | Out-Null
+    } catch {}
 }
 
 $cfg = [ordered]@{

@@ -38,12 +38,17 @@ def build_demo_viewer_url(server_url: str, directive: dict[str, Any]) -> str:
     return f"{server_url.rstrip('/')}/demo-viewer.html?{urlencode(params)}"
 
 
-def pick_kiosk_browser_cmd(url: str) -> list[str]:
-    """Select the first installed browser for fullscreen WHEP kiosk playback."""
+def pick_kiosk_browser_cmd(url: str, profile_dir: Path | None = None) -> list[str]:
+    """Select the first installed browser for fullscreen WHEP kiosk playback.
+
+    Always uses an isolated profile directory so Chromium/Firefox does NOT hand off
+    to an already-running user browser and exit immediately (which would make
+    aulawatch-demo.service look stopped and respawn a new window every 5s).
+    """
     for name in CHROMIUM_BINS:
         path = shutil.which(name)
         if path:
-            return [
+            cmd = [
                 path,
                 f"--app={url}",
                 "--kiosk",
@@ -53,10 +58,16 @@ def pick_kiosk_browser_cmd(url: str) -> list[str]:
                 "--autoplay-policy=no-user-gesture-required",
                 "--disable-session-crashed-bubble",
             ]
+            if profile_dir is not None:
+                cmd.append(f"--user-data-dir={profile_dir}")
+            return cmd
     for ff_name in ("firefox", "firefox-esr", "librewolf"):
         ff_path = shutil.which(ff_name)
         if ff_path:
-            return [ff_path, "--kiosk", url]
+            cmd = [ff_path, "--kiosk", url]
+            if profile_dir is not None:
+                cmd = [ff_path, "--no-remote", "--profile", str(profile_dir), "--kiosk", url]
+            return cmd
     return []
 
 
@@ -102,7 +113,9 @@ def sync_demo_view(rt_dir: Path, server_url: str) -> bool:
     if is_running:
         return True
 
-    cmd_browser = pick_kiosk_browser_cmd(url)
+    profile_dir = rt_dir / "aulawatch-demo-profile"
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    cmd_browser = pick_kiosk_browser_cmd(url, profile_dir=profile_dir)
     if not cmd_browser:
         return False
 
