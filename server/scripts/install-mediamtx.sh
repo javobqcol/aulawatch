@@ -97,7 +97,7 @@ if [ -x "$BIN_PATH" ]; then
 fi
 install -m 0755 -o root -g root "${TMPDIR}/mediamtx" "$BIN_PATH"
 
-install -d -m 0750 -o root -g aulawatch /etc/aulawatch
+install -d -m 0770 -o root -g aulawatch /etc/aulawatch
 cat > "$CONF_PATH" << 'EOF_MTX'
 # Managed by AulaWatch install-mediamtx.sh (Demo Mode relay)
 # Signaling binds to loopback ONLY; aulawatch-server (:8443) authenticates & proxies WHIP/WHEP.
